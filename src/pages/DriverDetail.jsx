@@ -1,0 +1,1184 @@
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  BadgeCheck,
+  Banknote,
+  Calendar,
+  Car,
+  Check,
+  CircleSlash,
+  Clock,
+  CreditCard,
+  FileCheck2,
+  FileText,
+  Gift,
+  Landmark,
+  Mail,
+  Package,
+  Pencil,
+  Phone,
+  Plus,
+  Receipt,
+  ShieldCheck,
+  Star,
+  Trophy,
+  User,
+  Users,
+  Wallet,
+  X,
+} from "lucide-react";
+import { useDriversStore } from "../store/driverStore";
+import EmptyPage from "./EmptyPage.jsx";
+import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
+import { formatRs } from "../utils/format.js";
+
+const tabs = [
+  { id: "details", label: "Details", icon: User },
+  { id: "wallet", label: "Wallet", icon: Wallet },
+  { id: "withdrawals", label: "Withdrawals", icon: Banknote },
+  { id: "subscription", label: "Subscription", icon: CreditCard },
+  { id: "documents", label: "Documents", icon: FileText },
+  { id: "bank", label: "Bank", icon: Landmark },
+  { id: "bookings", label: "Rides", icon: Car },
+  { id: "vehicle", label: "Vehicle", icon: Car },
+  { id: "incentive", label: "Incentive", icon: Gift },
+  { id: "achievements", label: "Achievements", icon: Trophy },
+];
+
+const bookingTabs = [
+  { id: "cab", label: "Cab" },
+  { id: "city-to-city", label: "City to City" },
+  { id: "parcel", label: "Courier" },
+  { id: "freight", label: "Freight" },
+  { id: "rental", label: "Rental" },
+];
+
+const InfoBox = ({ icon: Icon, label, value, valueClass = "text-ink" }) => (
+  <div className="flex items-center gap-3.5 rounded-xl bg-input p-4 transition-colors duration-200 hover:bg-hover">
+    <span className="grid size-10 flex-none place-items-center rounded-lg bg-brand-soft text-brand">
+      <Icon size={16} />
+    </span>
+    <div className="min-w-0">
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+        {label}
+      </p>
+      <p className={`mt-0.5 truncate text-sm font-semibold ${valueClass}`}>{value}</p>
+    </div>
+  </div>
+);
+
+const Card = ({ accent = "bg-brand", title, subtitle, action, children }) => (
+  <section className="mt-6 animate-fade-in rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line/70 transition-colors duration-300 sm:p-6">
+    <div className="flex flex-wrap items-start gap-3">
+      <span className={`mt-1.5 size-2.5 flex-none rounded-full ${accent}`} />
+      <div>
+        <h3 className="text-lg font-bold text-ink">{title}</h3>
+        {subtitle && <p className="mt-0.5 text-sm text-ink-muted">{subtitle}</p>}
+      </div>
+      {action && <div className="ml-auto">{action}</div>}
+    </div>
+    {children}
+  </section>
+);
+
+const StatTile = ({ icon: Icon, label, value, sub, tone }) => (
+  <div className="flex items-center gap-3.5 rounded-xl border border-line p-4 transition-colors duration-200 hover:bg-hover">
+    <span className={`grid size-11 flex-none place-items-center rounded-lg ${tone}`}>
+      <Icon size={18} />
+    </span>
+    <div>
+      <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+        {label}
+      </p>
+      <p className="text-lg font-bold text-ink">{value}</p>
+      <p className="text-[12px] text-ink-muted">{sub}</p>
+    </div>
+  </div>
+);
+
+const statusTone = (status) => {
+  if (status === "Approved" || status === "Active" || status === "Verified") {
+    return "bg-green-bg text-green-text";
+  }
+  if (status === "Pending") return "bg-amber-bg text-amber-text";
+  if (status === "Rejected" || status === "Expired") return "bg-red-bg text-red-text";
+  return "bg-input text-ink-soft";
+};
+
+function AmountModal({ title, label, placeholder, submitLabel, onClose, onSubmit }) {
+  const [value, setValue] = useState("");
+
+  const submit = (event) => {
+    event.preventDefault();
+    const number = Number(value);
+    if (!Number.isFinite(number) || number <= 0) return;
+    onSubmit(number);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/45 p-4">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-[520px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <h3 className="text-lg font-bold text-ink">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid size-8 place-items-center rounded-lg text-ink-soft transition hover:bg-hover hover:text-ink"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="px-6 py-6">
+          <label className="text-sm font-semibold text-ink" htmlFor="driver-amount">
+            {label}
+          </label>
+          <input
+            id="driver-amount"
+            type="number"
+            min="1"
+            autoFocus
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            placeholder={placeholder}
+            className="mt-2 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
+          />
+
+          <div className="mt-6 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-11 rounded-xl bg-input px-5 text-sm font-semibold text-ink transition hover:bg-line"
+            >
+              Close
+            </button>
+            <button
+              type="submit"
+              className="h-11 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark active:scale-95"
+            >
+              {submitLabel}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function VehicleModal({ vehicle, onClose, onSave }) {
+  const [form, setForm] = useState({
+    brand: vehicle.brand,
+    model: vehicle.model,
+    plate: vehicle.plate,
+    type: vehicle.type,
+    title: vehicle.title,
+    capacity: vehicle.capacity,
+  });
+
+  const fields = [
+    { key: "brand", label: "Brand" },
+    { key: "model", label: "Model" },
+    { key: "plate", label: "Plate Number" },
+    { key: "type", label: "Vehicle Type" },
+    { key: "title", label: "Type Title" },
+    { key: "capacity", label: "Capacity" },
+  ];
+
+  const submit = (event) => {
+    event.preventDefault();
+    onSave(form);
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/45 p-4">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-[560px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <h3 className="text-lg font-bold text-ink">Edit Vehicle</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid size-8 place-items-center rounded-lg text-ink-soft transition hover:bg-hover hover:text-ink"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+          {fields.map((field) => (
+            <label key={field.key} className="block">
+              <span className="text-[13px] font-semibold text-ink">{field.label}</span>
+              <input
+                type="text"
+                value={form[field.key]}
+                onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
+                className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
+              />
+            </label>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-11 rounded-xl bg-input px-5 text-sm font-semibold text-ink transition hover:bg-line"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="h-11 rounded-xl bg-brand px-6 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark active:scale-95"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function StatRing({ icon: Icon, value, label, progress, ring, text }) {
+  const radius = 34;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference * (1 - Math.min(Math.max(progress, 0), 1));
+
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="relative grid size-[92px] place-items-center">
+        <svg viewBox="0 0 80 80" className="absolute inset-0 size-full -rotate-90">
+          <circle cx="40" cy="40" r={radius} fill="none" strokeWidth="4" className="stroke-line" />
+          <circle
+            cx="40"
+            cy="40"
+            r={radius}
+            fill="none"
+            strokeWidth="4"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            className={`${ring} transition-[stroke-dashoffset] duration-700`}
+          />
+        </svg>
+        <div className="relative text-center">
+          <Icon size={13} className={`mx-auto ${text}`} />
+          <p className="text-[13px] font-bold text-ink">{value}</p>
+        </div>
+      </div>
+      <p className="text-[12px] font-medium text-ink-muted">{label}</p>
+    </div>
+  );
+}
+
+export default function DriverDetail() {
+  const { id } = useParams();
+  const { drivers, topUpDriverWallet, updateDriverVehicle } = useDriversStore();
+  const driver = drivers.find((item) => item.id === id);
+
+  const [activeTab, setActiveTab] = useState("details");
+  const [bookingTab, setBookingTab] = useState("cab");
+  const [modal, setModal] = useState(null);
+
+  const driverRides = useMemo(() => {
+    if (!driver) return {};
+
+    const result = {};
+    /* Sirf usi driver ki asli rides — pehle index % rows.length se banayi jati thin (BUG-34) */
+    bookingTabs.forEach((tab) => {
+      const rows = bookingHistory[tab.id].rows.filter(
+        (row) => row.driver === driver.name
+      );
+      const count = driver.ridesByType?.[tab.id] ?? 0;
+      result[tab.id] = count > 0 ? rows.slice(0, count) : rows;
+    });
+    return result;
+  }, [driver]);
+
+  /* Ride-wise incentive tree — har service ke rides ka incentive level */
+  const incentiveTree = useMemo(() => {
+    const rates = { cab: 8, "city-to-city": 10, parcel: 6, rental: 7 };
+
+    return bookingTabs.map((tab) => {
+      const rows = driverRides[tab.id] ?? [];
+      const percent = rates[tab.id] ?? 5;
+      const rides = rows.map((row) => {
+        const total = Number(String(row.total).replace(/[^0-9.]/g, "")) || 0;
+        return {
+          id: row.orderId,
+          date: row.date,
+          rideStatus: row.rideStatus,
+          percent,
+          amount: Math.round((total * percent) / 100),
+        };
+      });
+
+      return {
+        id: tab.id,
+        label: tab.label,
+        rides,
+        total: rides.reduce((sum, ride) => sum + ride.amount, 0),
+      };
+    });
+  }, [driverRides]);
+
+  const incentiveTotal = incentiveTree.reduce((sum, node) => sum + node.total, 0);
+
+  if (!driver) return <EmptyPage title="Driver not found" section="404" />;
+
+  const walletTx = driver.walletTx ?? [];
+  const inflow = walletTx
+    .filter((tx) => tx.type === "credit")
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  const outflow = walletTx
+    .filter((tx) => tx.type === "debit")
+    .reduce((sum, tx) => sum + tx.amount, 0);
+
+  const withdrawals = driver.withdrawals ?? [];
+  const withdrawalTotal = withdrawals.reduce((sum, item) => sum + item.amount, 0);
+  const approvedTotal = withdrawals
+    .filter((item) => item.status === "Approved")
+    .reduce((sum, item) => sum + item.amount, 0);
+  const pendingCount = withdrawals.filter((item) => item.status === "Pending").length;
+  const approvedCount = withdrawals.filter((item) => item.status === "Approved").length;
+  const rejectedCount = withdrawals.filter((item) => item.status === "Rejected").length;
+
+  const documents = driver.documents ?? [];
+  const verifiedDocs = documents.filter((doc) => doc.verified).length;
+
+  const failedRides = Object.values(driverRides)
+    .flat()
+    .filter((row) => row.rideStatus === "Cancelled" || row.rideStatus === "Rejected").length;
+  const totalRides = Object.values(driverRides).flat().length;
+  const cancelledPercent = totalRides ? (failedRides / totalRides) * 100 : 0;
+
+  const activePlan = driver.subscription.status === "Active";
+  const vehicle = driver.vehicle;
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="mb-5 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink-muted">
+        <Link to="/" className="transition hover:text-brand">
+          Dashboard
+        </Link>
+        <span>/</span>
+        <Link to="/drivers/all" className="transition hover:text-brand">
+          All Drivers
+        </Link>
+        <span>/</span>
+        <span className="text-brand">Driver Detail</span>
+      </div>
+
+      {/* header */}
+      <section className="animate-rise relative overflow-hidden rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line/70 transition-colors duration-300 sm:p-6">
+        <span className="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full bg-brand-soft opacity-70" />
+
+        <div className="relative flex flex-wrap items-center gap-5">
+          <span className="relative">
+            {driver.image ? (
+              <img
+                src={driver.image}
+                alt={driver.name}
+                className="size-20 rounded-full object-cover ring-4 ring-brand/60 sm:size-24"
+              />
+            ) : (
+              <span className="grid size-20 place-items-center rounded-full bg-avatar text-ink-muted ring-4 ring-brand/60 sm:size-24">
+                <User size={40} />
+              </span>
+            )}
+            <span
+              className={`absolute bottom-1 right-1 size-4 rounded-full border-2 border-surface ${
+                driver.online ? "bg-green-text" : "bg-ink-muted"
+              }`}
+            />
+          </span>
+
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-xl font-bold text-ink sm:text-2xl">{driver.name}</h2>
+              {driver.verified && <BadgeCheck size={20} className="text-brand" />}
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="flex items-center gap-1.5 rounded-full bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
+                <span
+                  className={`size-1.5 rounded-full ${driver.online ? "bg-green-text" : "bg-ink-muted"}`}
+                />
+                {driver.online ? "Online" : "Offline"}
+              </span>
+              <span className="flex items-center gap-1.5 rounded-full bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
+                <Car size={12} /> {vehicle.plate}
+              </span>
+            </div>
+
+            <p className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-soft">
+              <span className="flex items-center gap-1.5">
+                <Mail size={14} /> {driver.email}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Phone size={14} /> {driver.phone}
+              </span>
+            </p>
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-3 rounded-xl bg-amber-bg px-4 py-2.5">
+              <span className="grid size-8 place-items-center rounded-lg bg-white/60 text-amber-text">
+                <Wallet size={15} />
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-amber-text">
+                  Wallet
+                </p>
+                <p className="text-sm font-bold text-amber-text">
+                  {formatRs(driver.walletBalance)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl bg-green-bg px-4 py-2.5">
+              <span className="grid size-8 place-items-center rounded-lg bg-white/60 text-green-text">
+                <Banknote size={15} />
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-green-text">
+                  Earnings
+                </p>
+                <p className="text-sm font-bold text-green-text">{formatRs(driver.earnings)}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-xl bg-blue-bg px-4 py-2.5">
+              <span className="grid size-8 place-items-center rounded-lg bg-white/60 text-blue-text">
+                <Car size={15} />
+              </span>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-blue-text">
+                  Rides
+                </p>
+                <p className="text-sm font-bold text-blue-text">{driver.rides}</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setModal("topup")}
+              className="flex items-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white shadow-md shadow-brand/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
+            >
+              <Plus size={16} /> Top up wallet
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* tabs */}
+      <div className="mt-6 flex gap-2 overflow-x-auto rounded-xl bg-input p-1.5">
+        {tabs.map((tab) => {
+          const active = tab.id === activeTab;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex flex-none items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
+                active
+                  ? "bg-brand text-white shadow-md shadow-brand/25"
+                  : "text-ink-soft hover:bg-hover hover:text-ink"
+              }`}
+            >
+              <tab.icon size={16} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* details */}
+      {activeTab === "details" && (
+        <Card accent="bg-brand" title="Profile Details" subtitle="Account metadata and identifiers">
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <InfoBox icon={Mail} label="Email" value={driver.email} />
+            <InfoBox icon={Phone} label="Phone" value={driver.phone} />
+            <InfoBox icon={Users} label="Gender" value={driver.gender} />
+            <InfoBox icon={LoginIcon} label="Login Type" value={driver.loginType} />
+            <InfoBox
+              icon={Clock}
+              label="Online"
+              value={driver.online ? "Online" : "Offline"}
+              valueClass={driver.online ? "text-green-text" : "text-ink-muted"}
+            />
+            <InfoBox
+              icon={BadgeCheck}
+              label="Verified"
+              value={driver.verified ? "Yes" : "No"}
+              valueClass={driver.verified ? "text-green-text" : "text-red-text"}
+            />
+            <InfoBox
+              icon={ShieldCheck}
+              label="Active"
+              value={driver.active ? "Yes" : "No"}
+              valueClass={driver.active ? "text-green-text" : "text-red-text"}
+            />
+            <InfoBox icon={CreditCard} label="Status" value={driver.status} />
+            <InfoBox icon={Star} label="Rating" value={driver.rating.toFixed(1)} />
+            <InfoBox icon={Gift} label="Subscription Plan" value={driver.subscription.planName} />
+            <InfoBox icon={Calendar} label="Member Since" value={driver.memberSince} />
+          </div>
+        </Card>
+      )}
+
+      {/* wallet */}
+      {activeTab === "wallet" && (
+        <section className="mt-6 animate-fade-in space-y-5">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink via-brand-dark to-brand p-6 text-white shadow-lg shadow-brand/20">
+            <span className="pointer-events-none absolute -bottom-16 -right-10 size-56 rounded-full bg-white/10" />
+
+            <div className="relative flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-7 w-10 place-items-center rounded-md bg-gradient-to-br from-accent-yellow to-accent-amber text-amber-text">
+                  <CreditCard size={16} />
+                </span>
+                <span className="rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
+                  Driver Wallet
+                </span>
+              </div>
+              <Wallet size={20} className="text-white/70" />
+            </div>
+
+            <p className="relative mt-8 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
+              Current Balance
+            </p>
+            <p className="relative mt-1 text-3xl font-extrabold sm:text-4xl">
+              {formatRs(driver.walletBalance)}
+            </p>
+
+            <p className="relative mt-7 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/70">
+              Account Holder
+            </p>
+            <p className="relative mt-1 text-sm font-bold uppercase tracking-wide">{driver.name}</p>
+
+            <button
+              type="button"
+              onClick={() => setModal("topup")}
+              className="absolute bottom-6 right-6 flex items-center gap-1.5 rounded-xl bg-surface px-4 py-2.5 text-sm font-semibold text-brand shadow-sm transition hover:-translate-y-0.5 hover:bg-white/90"
+            >
+              <Plus size={15} /> Add money
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatTile
+              icon={ArrowDownLeft}
+              label="Inflow"
+              value={formatRs(inflow)}
+              sub={`${walletTx.filter((tx) => tx.type === "credit").length} credits`}
+              tone="bg-green-bg text-green-text"
+            />
+            <StatTile
+              icon={ArrowUpRight}
+              label="Outflow"
+              value={formatRs(outflow)}
+              sub={`${walletTx.filter((tx) => tx.type === "debit").length} debits`}
+              tone="bg-red-bg text-red-text"
+            />
+            <StatTile
+              icon={Receipt}
+              label="Transactions"
+              value={String(walletTx.length)}
+              sub="Lifetime"
+              tone="bg-blue-bg text-blue-text"
+            />
+          </div>
+
+          <Card
+            accent="bg-green-text"
+            title="Transaction History"
+            subtitle="Wallet credits and debits"
+            action={
+              <button
+                type="button"
+                onClick={() => setModal("topup")}
+                className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
+              >
+                <Plus size={15} /> Add money
+              </button>
+            }
+          >
+            {walletTx.length === 0 ? (
+              <div className="mt-6 flex flex-col items-center justify-center gap-2 py-10 text-center">
+                <Banknote size={26} className="text-ink-muted" />
+                <p className="text-sm text-ink-muted">No wallet transactions yet</p>
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {walletTx.map((tx) => (
+                  <li
+                    key={tx.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
+                  >
+                    <span className="flex items-center gap-2.5 font-semibold text-ink">
+                      <span
+                        className={`grid size-8 place-items-center rounded-lg ${
+                          tx.type === "credit"
+                            ? "bg-green-bg text-green-text"
+                            : "bg-red-bg text-red-text"
+                        }`}
+                      >
+                        {tx.type === "credit" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
+                      </span>
+                      {tx.note}
+                    </span>
+                    <span className="text-ink-muted">{tx.date}</span>
+                    <span
+                      className={`font-bold ${
+                        tx.type === "credit" ? "text-green-text" : "text-red-text"
+                      }`}
+                    >
+                      {tx.type === "credit" ? "+" : "−"} {formatRs(tx.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+      )}
+
+      {/* withdrawals */}
+      {activeTab === "withdrawals" && (
+        <Card accent="bg-amber-text" title="Withdrawals" subtitle="Payout requests history">
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <StatTile
+              icon={Banknote}
+              label="Total Requested"
+              value={formatRs(withdrawalTotal)}
+              sub={`${withdrawals.length} requests`}
+              tone="bg-blue-bg text-blue-text"
+            />
+            <StatTile
+              icon={Check}
+              label="Approved"
+              value={formatRs(approvedTotal)}
+              sub={`${approvedCount} approved`}
+              tone="bg-green-bg text-green-text"
+            />
+            <StatTile
+              icon={Clock}
+              label="Pending"
+              value={formatRs(withdrawalTotal - approvedTotal)}
+              sub={`${pendingCount} pending · ${rejectedCount} rejected`}
+              tone="bg-amber-bg text-amber-text"
+            />
+          </div>
+
+          {withdrawals.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center justify-center gap-2 py-10 text-center">
+              <Banknote size={26} className="text-ink-muted" />
+              <p className="text-sm text-ink-muted">No withdrawals</p>
+            </div>
+          ) : (
+            <ul className="mt-5 space-y-2">
+              {withdrawals.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
+                >
+                  <span className="flex items-center gap-2.5 font-semibold text-ink">
+                    <span className="grid size-8 place-items-center rounded-lg bg-amber-bg text-amber-text">
+                      <Banknote size={15} />
+                    </span>
+                    {item.method}
+                  </span>
+                  <span className="text-ink-muted">{item.date}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="font-bold text-ink">{formatRs(item.amount)}</span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${statusTone(
+                        item.status
+                      )}`}
+                    >
+                      {item.status}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {/* subscription */}
+      {activeTab === "subscription" && (
+        <Card accent="bg-violet-text" title="Subscription" subtitle="Subscription plan history">
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl bg-input p-5">
+            <span className="grid size-14 place-items-center rounded-xl bg-violet-bg text-violet-text">
+              <CreditCard size={24} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                Current Plan
+              </p>
+              <p className="text-lg font-bold text-ink">
+                {activePlan ? driver.subscription.planName : "No active plan"}
+              </p>
+            </div>
+            <div className="ml-auto flex flex-wrap items-center gap-6">
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  Expires
+                </p>
+                <p className="text-sm font-semibold text-ink">
+                  {activePlan ? driver.subscription.end.split(" ").slice(0, 3).join(" ") : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  Amount
+                </p>
+                <p className="text-sm font-semibold text-ink">
+                  {activePlan ? formatRs(driver.subscription.amount) : "—"}
+                </p>
+              </div>
+              <span
+                className={`rounded-full px-3 py-1 text-[11.5px] font-semibold ${
+                  activePlan ? "bg-green-bg text-green-text" : "bg-input text-ink-muted"
+                }`}
+              >
+                {activePlan ? "Active" : "Inactive"}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-5 overflow-x-auto rounded-xl bg-table-head">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr>
+                  {["Plan Name", "Start Date", "End Date", "Amount", "Status"].map((label) => (
+                    <th key={label} className="px-4 py-3 text-left font-semibold text-ink">
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="bg-surface">
+                  <td className="px-4 py-3">
+                    <p className="font-semibold text-ink">{driver.subscription.planName}</p>
+                    <p className="text-[12px] text-ink-muted">Wallet</p>
+                  </td>
+                  <td className="px-4 py-3 text-ink-soft">{driver.subscription.start}</td>
+                  <td className="px-4 py-3 text-ink-soft">{driver.subscription.end}</td>
+                  <td className="px-4 py-3 font-semibold text-ink">
+                    {formatRs(driver.subscription.amount)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${statusTone(
+                        driver.subscription.status
+                      )}`}
+                    >
+                      {driver.subscription.status}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {/* documents */}
+      {activeTab === "documents" && (
+        <Card
+          accent="bg-blue-text"
+          title="Documents"
+          subtitle="Verification summary — verify each document here"
+        >
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-blue-bg bg-blue-bg/40 p-5">
+            <span className="grid size-12 place-items-center rounded-xl bg-blue-bg text-blue-text">
+              <FileCheck2 size={22} />
+            </span>
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                Verification Summary
+              </p>
+              <p className="text-lg font-bold text-ink">
+                {documents.length === 0 ? "No documents" : `${verifiedDocs} of ${documents.length} verified`}
+              </p>
+            </div>
+            <div className="ml-auto flex items-center gap-6">
+              {[
+                { label: "Total", value: documents.length },
+                { label: "Verified", value: verifiedDocs, tone: "text-green-text" },
+                { label: "Pending", value: documents.length - verifiedDocs, tone: "text-amber-text" },
+              ].map((item) => (
+                <div key={item.label} className="text-center">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                    {item.label}
+                  </p>
+                  <p className={`text-base font-bold ${item.tone ?? "text-ink"}`}>{item.value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <ul className="mt-4 space-y-2">
+            {documents.map((doc) => (
+              <li
+                key={doc.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
+              >
+                <span className="flex items-center gap-2.5 font-semibold text-ink">
+                  <span className="grid size-8 place-items-center rounded-lg bg-surface text-brand">
+                    <FileText size={15} />
+                  </span>
+                  <span>
+                    {doc.label}
+                    <span className="block text-[12px] font-normal text-ink-muted">{doc.number}</span>
+                  </span>
+                </span>
+                <span className="text-[12.5px] text-ink-muted">{doc.uploadedAt}</span>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
+                    doc.verified ? "bg-green-bg text-green-text" : "bg-amber-bg text-amber-text"
+                  }`}
+                >
+                  {doc.verified ? "Verified" : "Pending"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {/* bank */}
+      {activeTab === "bank" && (
+        <Card accent="bg-teal-text" title="Bank Account" subtitle="Payout account of this driver">
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl bg-gradient-to-br from-teal-text to-accent-teal p-5 text-white">
+            <span className="grid size-12 place-items-center rounded-xl bg-white/20">
+              <Landmark size={22} />
+            </span>
+            <div>
+              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/75">
+                {driver.bank.bankName}
+              </p>
+              <p className="text-lg font-bold">{driver.bank.accountTitle}</p>
+            </div>
+            <span className="ml-auto rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-semibold">
+              {driver.bank.verified ? "Verified" : "Not verified"}
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <InfoBox icon={User} label="Account Title" value={driver.bank.accountTitle} />
+            <InfoBox icon={Landmark} label="Bank Name" value={driver.bank.bankName} />
+            <InfoBox icon={CreditCard} label="Account Number" value={driver.bank.accountNumber} />
+            <InfoBox icon={Receipt} label="IBAN" value={driver.bank.iban} />
+            <InfoBox icon={Package} label="Branch" value={driver.bank.branch} />
+            <InfoBox
+              icon={ShieldCheck}
+              label="Verification"
+              value={driver.bank.verified ? "Verified" : "Pending"}
+              valueClass={driver.bank.verified ? "text-green-text" : "text-amber-text"}
+            />
+          </div>
+        </Card>
+      )}
+
+      {/* bookings */}
+      {activeTab === "bookings" && (
+        <Card accent="bg-blue-text" title="Rides" subtitle="All ride history across services">
+          <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-input p-1.5">
+            {bookingTabs.map((tab) => {
+              const active = tab.id === bookingTab;
+              const count = driverRides[tab.id]?.length ?? 0;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setBookingTab(tab.id)}
+                  className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                    active
+                      ? "bg-surface text-brand shadow-sm"
+                      : "text-ink-soft hover:bg-hover hover:text-ink"
+                  }`}
+                >
+                  {tab.label}
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                      active ? "bg-brand-soft text-brand" : "bg-surface text-ink-muted"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {driverRides[bookingTab]?.length === 0 ? (
+            <div className="mt-8 flex flex-col items-center justify-center gap-2 py-10 text-center">
+              <Car size={26} className="text-ink-muted" />
+              <p className="text-sm text-ink-muted">No {bookingTab} rides yet</p>
+            </div>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[640px] border-separate border-spacing-0 text-sm">
+                <thead>
+                  <tr>
+                    {["Booking Id", "Booking Date", "Customer", "Status", "Total"].map((label) => (
+                      <th
+                        key={label}
+                        className="whitespace-nowrap bg-table-head px-4 py-3 text-left font-semibold text-ink"
+                      >
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {driverRides[bookingTab].map((row) => (
+                    <tr key={row.orderId} className="transition hover:bg-hover">
+                      <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 font-semibold">
+                        <Link
+                          to={`/booking-history/${bookingTab}/${encodeURIComponent(row.orderId)}`}
+                          className="text-ink transition hover:text-brand hover:underline"
+                        >
+                          {row.orderId}
+                        </Link>
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink-soft">
+                        {row.date}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
+                        {row.customer}
+                      </td>
+                      <td className="border-b border-line-soft px-4 py-3 text-ink">
+                        {row.rideStatus}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 font-semibold text-ink">
+                        {row.total}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* incentive */}
+      {activeTab === "incentive" && (
+        <Card
+          accent="bg-violet-text"
+          title="Driver Incentive"
+          subtitle="Ride-wise incentive tree of this driver"
+        >
+          <div className="mt-5 rounded-xl border border-line p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-lg bg-violet-bg text-violet-text">
+                <Gift size={18} />
+              </span>
+              <div>
+                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+                  Total Incentive
+                </p>
+                <p className="text-base font-bold text-ink">{formatRs(incentiveTotal)}</p>
+              </div>
+              <span className="ml-auto rounded-full bg-violet-bg px-3 py-1 text-[11.5px] font-semibold text-violet-text">
+                {incentiveTree.reduce((sum, node) => sum + node.rides.length, 0)} rides
+              </span>
+            </div>
+
+            <ul className="mt-5 space-y-4 border-l border-dashed border-line pl-4">
+              {incentiveTree.map((node) => (
+                <li key={node.id}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="size-2 flex-none rounded-full bg-brand" />
+                    <p className="text-sm font-bold text-ink">{node.label}</p>
+                    <span className="rounded-full bg-input px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                      {node.rides.length} rides
+                    </span>
+                    <span className="ml-auto text-sm font-bold text-green-text">
+                      {formatRs(node.total)}
+                    </span>
+                  </div>
+
+                  <ul className="mt-2 space-y-1.5 border-l border-dashed border-line pl-4">
+                    {node.rides.map((ride) => (
+                      <li
+                        key={ride.id}
+                        className="flex flex-wrap items-center gap-2 rounded-lg bg-input px-3 py-2 text-[12.5px] transition hover:bg-hover"
+                      >
+                        <span className="font-semibold text-ink">{ride.id}</span>
+                        <span className="text-ink-muted">{ride.date}</span>
+                        <span className="text-[11.5px] text-ink-muted">{ride.rideStatus}</span>
+                        <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
+                          {ride.percent}%
+                        </span>
+                        <span className="ml-auto font-semibold text-green-text">
+                          {formatRs(ride.amount)}
+                        </span>
+                      </li>
+                    ))}
+
+                    {node.rides.length === 0 && (
+                      <li className="rounded-lg bg-input px-3 py-2 text-[12.5px] text-ink-muted">
+                        No rides yet
+                      </li>
+                    )}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+      )}
+
+      {/* vehicle */}
+      {activeTab === "vehicle" && (
+        <Card
+          accent="bg-teal-text"
+          title="Vehicle"
+          subtitle="Vehicle assigned to this driver — admin can correct type / make / model"
+          action={
+            <button
+              type="button"
+              onClick={() => setModal("vehicle")}
+              className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
+            >
+              <Pencil size={15} /> Edit vehicle
+            </button>
+          }
+        >
+          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl bg-gradient-to-br from-teal-text to-accent-teal p-5 text-white">
+            <span className="grid size-14 place-items-center rounded-xl bg-white/20">
+              <Car size={26} />
+            </span>
+            <div>
+              <p className="text-lg font-bold">
+                {vehicle.brand} {vehicle.model}
+              </p>
+              <p className="text-[12.5px] text-white/80">{vehicle.type}</p>
+            </div>
+            <span className="ml-auto rounded-xl bg-surface px-4 py-2 text-sm font-bold tracking-wide text-ink">
+              {vehicle.plate}
+            </span>
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <InfoBox icon={Car} label="Brand" value={vehicle.brand} />
+            <InfoBox icon={Package} label="Model" value={vehicle.model} />
+            <InfoBox icon={Receipt} label="Plate Number" value={vehicle.plate} />
+            <InfoBox icon={Car} label="Vehicle Type" value={vehicle.type} />
+            <InfoBox icon={FileText} label="Type Title" value={vehicle.title} />
+            <InfoBox icon={Users} label="Capacity" value={vehicle.capacity} />
+          </div>
+        </Card>
+      )}
+
+      {/* achievements */}
+      {activeTab === "achievements" && (
+        <Card accent="bg-brand" title="Achievements" subtitle="Driver achievement badges">
+          <div className="mt-5 flex flex-wrap items-center justify-around gap-6 rounded-xl border border-line px-4 py-6">
+            <StatRing
+              icon={Car}
+              value={driver.rides}
+              label="Rides"
+              progress={Math.min(driver.rides / 40, 1)}
+              ring="stroke-blue-text"
+              text="text-blue-text"
+            />
+            <StatRing
+              icon={Star}
+              value={driver.rating.toFixed(1)}
+              label="Rating"
+              progress={driver.rating / 5}
+              ring="stroke-brand"
+              text="text-brand"
+            />
+            <StatRing
+              icon={Gift}
+              value={`${driver.achievements.badgesEarned}/${driver.achievements.badgesTotal}`}
+              label="Earned"
+              progress={driver.achievements.badgesEarned / driver.achievements.badgesTotal}
+              ring="stroke-green-text"
+              text="text-green-text"
+            />
+            <StatRing
+              icon={CircleSlash}
+              value={`${cancelledPercent.toFixed(1)}%`}
+              label="Cancelled"
+              progress={cancelledPercent / 100}
+              ring="stroke-brand"
+              text="text-brand"
+            />
+          </div>
+
+          {driver.achievements.badgesEarned === 0 ? (
+            <div className="mt-6 flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <Trophy size={26} className="text-ink-muted" />
+              <p className="text-sm text-ink-muted">
+                The driver hasn&apos;t earned any achievement badges yet.
+              </p>
+            </div>
+          ) : (
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              {["Rising Star", "Ride Champion", "5 Star Service", "Loyal Driver"]
+                .slice(0, driver.achievements.badgesEarned)
+                .map((badge) => (
+                  <li
+                    key={badge}
+                    className="flex items-center gap-3 rounded-xl bg-input px-4 py-3 text-sm font-semibold text-ink"
+                  >
+                    <span className="grid size-8 place-items-center rounded-lg bg-amber-bg text-amber-text">
+                      <Trophy size={15} />
+                    </span>
+                    {badge}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {modal === "topup" && (
+        <AmountModal
+          title="Top Up Wallet"
+          label="Top up Amount"
+          placeholder="Enter top up amount"
+          submitLabel="Top up"
+          onClose={() => setModal(null)}
+          onSubmit={(amount) => {
+            topUpDriverWallet(driver.id, amount);
+            setActiveTab("wallet");
+          }}
+        />
+      )}
+
+      {modal === "vehicle" && (
+        <VehicleModal
+          vehicle={vehicle}
+          onClose={() => setModal(null)}
+          onSave={(values) => updateDriverVehicle(driver.id, values)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Details tab ke Login Type box ka icon. */
+function LoginIcon(props) {
+  return <User {...props} />;
+}
