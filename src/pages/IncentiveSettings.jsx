@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import IncentiveTabs from "../components/IncentiveTabs.jsx";
+import { loadSettings, saveSettings } from "../api/settings.js";
 import { showToast } from "../store/toastStore.js";
 
+const STORAGE_KEY = "sasti-sawari-driver-incentive";
 
 const defaultSettings = {
   enabled: false,
@@ -14,8 +16,6 @@ const defaultSettings = {
   maxLevels: 20,
 };
 
-const readSettings = () => defaultSettings;
-
 const fields = [
   { key: "dailyFee", label: "Daily Subscription Fee (PKR)" },
   { key: "duration", label: "Duration (hours)" },
@@ -26,13 +26,28 @@ const fields = [
 ];
 
 export default function IncentiveSettings() {
-  const [settings, setSettings] = useState(readSettings);
+  const [settings, setSettings] = useState(defaultSettings);
+
+  useEffect(() => {
+    let alive = true;
+    loadSettings(STORAGE_KEY, defaultSettings)
+      .then((data) => alive && setSettings(data))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const setField = (key) => (event) =>
     setSettings((current) => ({ ...current, [key]: event.target.value }));
 
-  const save = () => {
-        showToast("Incentive settings saved");
+  const save = async () => {
+    try {
+      await saveSettings(STORAGE_KEY, settings);
+      showToast("Incentive settings saved");
+    } catch (error) {
+      showToast(error.message, "error");
+    }
   };
 
   return (

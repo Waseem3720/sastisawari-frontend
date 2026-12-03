@@ -187,6 +187,37 @@ export function SaveBar({ onSave, label = "Save", className = "" }) {
   );
 }
 
+export function ConnectionStatusBadge({ status, testedAt, errorMessage }) {
+  if (!status && !testedAt) {
+    return (
+      <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
+        Not tested yet
+      </span>
+    );
+  }
+  const ok = status === "connected";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold ${
+          ok ? "bg-green-bg text-green-text" : "bg-red-bg text-red-text"
+        }`}
+      >
+        <span className={`size-2 rounded-full ${ok ? "bg-green-text" : "bg-red-text"}`} />
+        {ok ? "Connected" : "Connection Failed"}
+      </span>
+      {testedAt && (
+        <span className="text-[12px] text-ink-muted">
+          Last tested: {new Date(testedAt).toLocaleString()}
+        </span>
+      )}
+      {!ok && errorMessage && (
+        <span className="text-[12px] font-medium text-red-text">({errorMessage})</span>
+      )}
+    </div>
+  );
+}
+
 /** Settings form: API se load, save par API par PUT. */
 export function useSettingsStore(storageKey, defaults) {
   const [values, setValues] = useState(defaults);

@@ -4,9 +4,9 @@ import { Link } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { ArrowRight, Car, MapPin, Radio, Star } from "lucide-react";
+import { useRemoteSettings } from "../api/settings.js";
 
-/* Map ka center API/settings se; tak tak neutral world view. */
-const CENTER = [0, 0];
+const DEFAULT_CENTER = [31.5204, 74.3587];
 const carIcon = L.divIcon({
   className: "",
   iconSize: [26, 26],
@@ -35,6 +35,10 @@ const LEGEND = [
 
 export default function LiveRideMap() {
   const { drivers: allDrivers } = useDriversStore();
+  const { values: mapSettings } = useRemoteSettings("sasti-sawari-map-settings", {
+    defaultLat: String(DEFAULT_CENTER[0]),
+    defaultLng: String(DEFAULT_CENTER[1]),
+  });
   const container = useRef(null);
   const mapRef = useRef(null);
   const driver = allDrivers.find((item) => item.online) ?? allDrivers[0];
@@ -43,8 +47,12 @@ export default function LiveRideMap() {
   useEffect(() => {
     if (!container.current || mapRef.current) return undefined;
 
+    const lat = Number(mapSettings?.defaultLat);
+    const lng = Number(mapSettings?.defaultLng);
+    const center = Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : DEFAULT_CENTER;
+
     const map = L.map(container.current, {
-      center: CENTER,
+      center,
       zoom: 12,
       zoomControl: false,
       attributionControl: false,

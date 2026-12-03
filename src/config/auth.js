@@ -1,6 +1,3 @@
-/**
- * Admin login ke credentials. Ye temporary hain: backend auth lagne par
- * login ko API se karwayen aur ye file hata dein.
- */
-export const ADMIN_EMAIL = "admin@sastisawari.pk";
-export const ADMIN_PASSWORD = "SastiAdmin@2026";
+/** Admin authentication configuration — credentials are entered by administrators at sign-in and verified by the Identity Service. */
+export const ADMIN_AUTH_STORAGE_KEY = "sasti-sawari-admin-session";
+export const ADMIN_PROFILE_STORAGE_KEY = "sasti-sawari-admin-profile";

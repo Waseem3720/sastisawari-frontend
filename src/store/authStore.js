@@ -1,27 +1,51 @@
 import { useEffect, useState } from "react";
-import { ADMIN_EMAIL, ADMIN_PASSWORD } from "../config/auth.js";
+import { ADMIN_AUTH_STORAGE_KEY, ADMIN_PROFILE_STORAGE_KEY } from "../config/auth.js";
 import { api, setToken } from "../api/client.js";
-
-/**
- * Admin login ka state. Session sessionStorage mein rehta hai (tab band hone par khatam).
- * Profile aur password sirf memory mein hain; backend lagne par API se aayenge.
- */
-const SESSION_KEY = "sasti-sawari-admin-session";
 
 const readSession = () => {
   try {
-    return sessionStorage.getItem(SESSION_KEY) === "1";
+    return sessionStorage.getItem(ADMIN_AUTH_STORAGE_KEY) === "1";
   } catch {
     return false;
   }
 };
 
-let profile = { firstName: "", lastName: "", email: ADMIN_EMAIL, phone: "", avatar: "" };
-let password = ADMIN_PASSWORD;
+const readStoredProfile = () => {
+  try {
+    const raw = sessionStorage.getItem(ADMIN_PROFILE_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    /* ignore */
+  }
+  return { firstName: "", lastName: "", email: "", phone: "", avatar: "" };
+};
+
+let profile = readStoredProfile();
 let loggedIn = readSession();
 
 const listeners = new Set();
 const emit = () => listeners.forEach((listener) => listener());
+
+function persistAdminSession(data, fallbackEmail = "") {
+  setToken(data.token);
+  const fullName = data.employee?.full_name || "";
+  const [firstName, ...rest] = fullName.split(" ");
+  profile = {
+    firstName: firstName || "",
+    lastName: rest.join(" "),
+    email: data.employee?.email || fallbackEmail,
+    phone: "",
+    avatar: "",
+  };
+  loggedIn = true;
+  try {
+    sessionStorage.setItem(ADMIN_AUTH_STORAGE_KEY, "1");
+    sessionStorage.setItem(ADMIN_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    /* ignore */
+  }
+  emit();
+}
 
 export async function login(email, passwordInput) {
   try {
@@ -30,24 +54,7 @@ export async function login(email, passwordInput) {
       password: passwordInput,
     });
     if (!data || !data.token) return false;
-
-    setToken(data.token);
-    const fullName = data.employee?.full_name || "";
-    const [firstName, ...rest] = fullName.split(" ");
-    profile = {
-      firstName: firstName || "",
-      lastName: rest.join(" "),
-      email: data.employee?.email || email.trim().toLowerCase(),
-      phone: "",
-      avatar: "",
-    };
-    loggedIn = true;
-    try {
-      sessionStorage.setItem(SESSION_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-    emit();
+    persistAdminSession(data, email.trim().toLowerCase());
     return true;
   } catch {
     return false;
@@ -56,9 +63,11 @@ export async function login(email, passwordInput) {
 
 export function logout() {
   loggedIn = false;
+  profile = { firstName: "", lastName: "", email: "", phone: "", avatar: "" };
   setToken("");
   try {
-    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
+    sessionStorage.removeItem(ADMIN_PROFILE_STORAGE_KEY);
   } catch {
     /* ignore */
   }
@@ -67,8 +76,12 @@ export function logout() {
 
 export function updateAdminProfile(values) {
   profile = { ...profile, ...values };
+  try {
+    sessionStorage.setItem(ADMIN_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+  } catch {
+    /* ignore */
+  }
   emit();
-  // Backend par bhi save karo (fire-and-forget; UI local state se turant update hota hai).
   api.put("/admin/auth/profile", values).catch(() => {});
 }
 
@@ -79,14 +92,12 @@ export async function changeAdminPassword(currentPassword, nextPassword) {
 
   try {
     await api.post("/admin/auth/change-password", { currentPassword, nextPassword });
-    password = nextPassword;
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error.message };
   }
 }
 
-/** Logged-in admin ki identity (support ticket accept karne ke liye). */
 export function getAdminIdentity() {
   return {
     name: `${profile.firstName} ${profile.lastName}`.trim() || "Admin",

@@ -148,7 +148,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() =>
-                    showToast("Demo build — password reset is not available. Contact the super admin.")
+                    showToast("Contact your Super Admin to reset your admin account password.")
                   }
                   className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand transition hover:text-brand-dark hover:underline"
                 >

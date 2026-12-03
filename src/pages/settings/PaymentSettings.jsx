@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { PlugZap } from "lucide-react";
 import {
+  ConnectionStatusBadge,
   FieldLabel,
   RadioGroup,
   SaveBar,
@@ -16,23 +18,34 @@ const defaults = {
     storeId: "",
     username: "",
     password: "",
+    hasPassword: false,
+    integritySalt: "",
+    hasIntegritySalt: false,
     accountNumber: "",
+    disbursementUrl: "",
     status: "Inactive",
     sandbox: "Inactive",
+    lastTestStatus: null,
+    lastTestedAt: null,
+    lastTestError: null,
   },
   jazzcash: {
     name: "JazzCash",
     merchantId: "",
     password: "",
+    hasPassword: false,
     integritySalt: "",
+    hasIntegritySalt: false,
+    disbursementUrl: "",
     status: "Inactive",
     sandbox: "Inactive",
+    lastTestStatus: null,
+    lastTestedAt: null,
+    lastTestError: null,
   },
   cash: { name: "Cash", status: "Active" },
   wallet: { name: "Wallet", status: "Active" },
 };
-
-const PATHS = { easypaisa: "easypaisa", jazzcash: "jazzcash", cash: "cash", wallet: "wallet" };
 
 const toStatus = (value) => (value ? "Active" : "Inactive");
 const toBool = (value) => value === "Active";
@@ -46,12 +59,23 @@ function rowsToValues(rows) {
     if (gateway === "easypaisa") {
       values.easypaisa.storeId = row.store_id || "";
       values.easypaisa.username = row.username || "";
+      values.easypaisa.hasPassword = Boolean(row.has_password);
+      values.easypaisa.hasIntegritySalt = Boolean(row.has_integrity_salt);
       values.easypaisa.accountNumber = row.account_number || "";
+      values.easypaisa.disbursementUrl = row.disbursement_url || "";
       values.easypaisa.sandbox = toStatus(row.is_sandbox);
+      values.easypaisa.lastTestStatus = row.last_test_status || null;
+      values.easypaisa.lastTestedAt = row.last_tested_at || null;
+      values.easypaisa.lastTestError = row.last_test_error || null;
     } else if (gateway === "jazzcash") {
       values.jazzcash.merchantId = row.store_id || "";
-      values.jazzcash.integritySalt = row.integrity_salt || "";
+      values.jazzcash.hasPassword = Boolean(row.has_password);
+      values.jazzcash.hasIntegritySalt = Boolean(row.has_integrity_salt);
+      values.jazzcash.disbursementUrl = row.disbursement_url || "";
       values.jazzcash.sandbox = toStatus(row.is_sandbox);
+      values.jazzcash.lastTestStatus = row.last_test_status || null;
+      values.jazzcash.lastTestedAt = row.last_tested_at || null;
+      values.jazzcash.lastTestError = row.last_test_error || null;
     }
   });
   return values;
@@ -75,6 +99,7 @@ function Field({ label, value, onChange, type = "text", placeholder, ariaLabel }
 export default function PaymentSettings() {
   const [values, setValues] = useState(defaults);
   const [saving, setSaving] = useState(false);
+  const [testingGw, setTestingGw] = useState("");
 
   useEffect(() => {
     let alive = true;
@@ -99,29 +124,47 @@ export default function PaymentSettings() {
   const save = async () => {
     setSaving(true);
     try {
-      await api.put("/admin/settings/gateways/easypaisa", {
-        store_id: values.easypaisa.storeId,
-        username: values.easypaisa.username,
-        password: values.easypaisa.password,
-        account_number: values.easypaisa.accountNumber,
-        is_active: toBool(values.easypaisa.status),
-        is_sandbox: toBool(values.easypaisa.sandbox),
-      });
-      await api.put("/admin/settings/gateways/jazzcash", {
-        merchant_id: values.jazzcash.merchantId,
-        password: values.jazzcash.password,
-        integrity_salt: values.jazzcash.integritySalt,
-        is_active: toBool(values.jazzcash.status),
-        is_sandbox: toBool(values.jazzcash.sandbox),
-      });
-      await api.put("/admin/settings/gateways/cash", { is_active: toBool(values.cash.status) });
-      await api.put("/admin/settings/gateways/wallet", { is_active: toBool(values.wallet.status) });
+      const [epSaved, jcSaved] = await Promise.all([
+        api.put("/admin/settings/gateways/easypaisa", {
+          store_id: values.easypaisa.storeId,
+          username: values.easypaisa.username,
+          ...(values.easypaisa.password ? { password: values.easypaisa.password } : {}),
+          ...(values.easypaisa.integritySalt ? { integrity_salt: values.easypaisa.integritySalt } : {}),
+          account_number: values.easypaisa.accountNumber,
+          disbursement_url: values.easypaisa.disbursementUrl,
+          is_active: toBool(values.easypaisa.status),
+          is_sandbox: toBool(values.easypaisa.sandbox),
+        }),
+        api.put("/admin/settings/gateways/jazzcash", {
+          merchant_id: values.jazzcash.merchantId,
+          ...(values.jazzcash.password ? { password: values.jazzcash.password } : {}),
+          ...(values.jazzcash.integritySalt ? { integrity_salt: values.jazzcash.integritySalt } : {}),
+          disbursement_url: values.jazzcash.disbursementUrl,
+          is_active: toBool(values.jazzcash.status),
+          is_sandbox: toBool(values.jazzcash.sandbox),
+        }),
+        api.put("/admin/settings/gateways/cash", { is_active: toBool(values.cash.status) }),
+        api.put("/admin/settings/gateways/wallet", { is_active: toBool(values.wallet.status) }),
+      ]);
+
       setValues((current) => ({
         ...current,
-        easypaisa: { ...current.easypaisa, password: "" },
-        jazzcash: { ...current.jazzcash, password: "" },
+        easypaisa: {
+          ...current.easypaisa,
+          password: "",
+          integritySalt: "",
+          hasPassword: Boolean(epSaved?.has_password ?? current.easypaisa.hasPassword),
+          hasIntegritySalt: Boolean(epSaved?.has_integrity_salt ?? current.easypaisa.hasIntegritySalt),
+        },
+        jazzcash: {
+          ...current.jazzcash,
+          password: "",
+          integritySalt: "",
+          hasPassword: Boolean(jcSaved?.has_password ?? current.jazzcash.hasPassword),
+          hasIntegritySalt: Boolean(jcSaved?.has_integrity_salt ?? current.jazzcash.hasIntegritySalt),
+        },
       }));
-      showToast("Payment settings saved");
+      showToast("Payment settings saved securely");
     } catch (error) {
       showToast(error.message, "error");
     } finally {
@@ -129,62 +172,143 @@ export default function PaymentSettings() {
     }
   };
 
+  const testGateway = async (gw) => {
+    setTestingGw(gw);
+    try {
+      const g = values[gw];
+      const payload = gw === "easypaisa"
+        ? {
+            store_id: g.storeId,
+            username: g.username,
+            account_number: g.accountNumber,
+            is_sandbox: toBool(g.sandbox),
+            ...(g.password ? { password: g.password } : {}),
+            ...(g.integritySalt ? { integrity_salt: g.integritySalt } : {}),
+          }
+        : {
+            merchant_id: g.merchantId,
+            is_sandbox: toBool(g.sandbox),
+            ...(g.password ? { password: g.password } : {}),
+            ...(g.integritySalt ? { integrity_salt: g.integritySalt } : {}),
+          };
+
+      const res = await api.post(`/admin/settings/gateways/${gw}/test`, payload);
+      setValues((current) => ({
+        ...current,
+        [gw]: {
+          ...current[gw],
+          lastTestStatus: res?.last_test_status || "connected",
+          lastTestedAt: res?.last_tested_at || new Date().toISOString(),
+          lastTestError: null,
+        },
+      }));
+      showToast(`${gw.toUpperCase()} merchant API reachable (${res?.mode || ""})`);
+    } catch (error) {
+      setValues((current) => ({
+        ...current,
+        [gw]: {
+          ...current[gw],
+          lastTestStatus: "failed",
+          lastTestedAt: new Date().toISOString(),
+          lastTestError: error.message,
+        },
+      }));
+      showToast(error.message, "error");
+    } finally {
+      setTestingGw("");
+    }
+  };
+
   return (
     <SettingsShell
       title="Payment"
-      description="Only EasyPaisa, JazzCash (Mobile Wallet OTP), Cash and Wallet are supported. Credentials are used by the payment service to create payment requests."
+      description="Only EasyPaisa, JazzCash, Cash and Wallet are supported. Passwords and HMAC Integrity Salts are encrypted in PostgreSQL and never exposed on GET. Top-up webhook: POST /api/v1/wallet/topup/callback/:gateway | Payout webhook: POST /api/v1/payouts/callback/:provider"
     >
       <Section first title="Easypaisa">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <ConnectionStatusBadge
+            status={values.easypaisa.lastTestStatus}
+            testedAt={values.easypaisa.lastTestedAt}
+            errorMessage={values.easypaisa.lastTestError}
+          />
+          <button
+            type="button"
+            onClick={() => testGateway("easypaisa")}
+            disabled={testingGw === "easypaisa"}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-brand px-4 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
+          >
+            <PlugZap size={15} />
+            {testingGw === "easypaisa" ? "Testing…" : "Test EasyPaisa"}
+          </button>
+        </div>
+
         <div className="space-y-4">
-          <Field label="Name" value={values.easypaisa.name} onChange={update("easypaisa", "name")} />
-          <Field
-            label="Store ID"
-            value={values.easypaisa.storeId}
-            onChange={update("easypaisa", "storeId")}
-          />
-          <Field
-            label="Username"
-            value={values.easypaisa.username}
-            onChange={update("easypaisa", "username")}
-          />
+          <Field label="Store ID" value={values.easypaisa.storeId} onChange={update("easypaisa", "storeId")} />
+          <Field label="Username" value={values.easypaisa.username} onChange={update("easypaisa", "username")} />
           <Field
             label="Password"
             type="password"
             value={values.easypaisa.password}
             onChange={update("easypaisa", "password")}
-            placeholder="Leave blank to keep current password"
+            placeholder={values.easypaisa.hasPassword ? "Configured (hidden — leave blank to keep existing)" : "Enter merchant password"}
           />
           <Field
-            label="Account Number"
-            value={values.easypaisa.accountNumber}
-            onChange={update("easypaisa", "accountNumber")}
+            label="Integrity Salt / Checksum Key"
+            type="password"
+            value={values.easypaisa.integritySalt}
+            onChange={update("easypaisa", "integritySalt")}
+            placeholder={values.easypaisa.hasIntegritySalt ? "Configured (hidden — leave blank to keep existing)" : "Enter HMAC verification secret"}
+          />
+          <Field label="Account Number" value={values.easypaisa.accountNumber} onChange={update("easypaisa", "accountNumber")} />
+          <Field
+            label="Payout Disbursement Base URL (Optional)"
+            value={values.easypaisa.disbursementUrl}
+            onChange={update("easypaisa", "disbursementUrl")}
+            placeholder="Optional custom payout disbursement API base URL"
           />
 
-          <div>
-            <FieldLabel>Status</FieldLabel>
-            <RadioGroup
-              name="easypaisaStatus"
-              value={values.easypaisa.status}
-              onChange={(status) => updateStatus("easypaisa", status)}
-              className="mt-2"
-            />
-          </div>
-
-          <div>
-            <FieldLabel>Sandbox</FieldLabel>
-            <RadioGroup
-              name="easypaisaSandbox"
-              value={values.easypaisa.sandbox}
-              onChange={update("easypaisa", "sandbox")}
-              className="mt-2"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel>Status</FieldLabel>
+              <RadioGroup
+                name="easypaisaStatus"
+                value={values.easypaisa.status}
+                onChange={(status) => updateStatus("easypaisa", status)}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <FieldLabel>Sandbox</FieldLabel>
+              <RadioGroup
+                name="easypaisaSandbox"
+                value={values.easypaisa.sandbox}
+                onChange={(sandbox) => setValues((c) => ({ ...c, easypaisa: { ...c.easypaisa, sandbox } }))}
+                className="mt-2"
+              />
+            </div>
           </div>
         </div>
       </Section>
 
       <Section title="Jazzcash">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <ConnectionStatusBadge
+            status={values.jazzcash.lastTestStatus}
+            testedAt={values.jazzcash.lastTestedAt}
+            errorMessage={values.jazzcash.lastTestError}
+          />
+          <button
+            type="button"
+            onClick={() => testGateway("jazzcash")}
+            disabled={testingGw === "jazzcash"}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-brand px-4 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
+          >
+            <PlugZap size={15} />
+            {testingGw === "jazzcash" ? "Testing…" : "Test JazzCash"}
+          </button>
+        </div>
+
         <div className="space-y-4">
-          <Field label="Name" value={values.jazzcash.name} onChange={update("jazzcash", "name")} />
           <Field
             label="Merchant ID"
             value={values.jazzcash.merchantId}
@@ -196,42 +320,49 @@ export default function PaymentSettings() {
             type="password"
             value={values.jazzcash.password}
             onChange={update("jazzcash", "password")}
-            placeholder="Leave blank to keep current password"
+            placeholder={values.jazzcash.hasPassword ? "Configured (hidden — leave blank to keep existing)" : "Enter merchant password"}
           />
           <Field
             label="Integrity Salt"
+            type="password"
             value={values.jazzcash.integritySalt}
             onChange={update("jazzcash", "integritySalt")}
-            placeholder="HMAC Integrity Salt"
+            placeholder={values.jazzcash.hasIntegritySalt ? "Configured (hidden — leave blank to keep existing)" : "HMAC Integrity Salt"}
+          />
+          <Field
+            label="Payout Disbursement Base URL (Optional)"
+            value={values.jazzcash.disbursementUrl}
+            onChange={update("jazzcash", "disbursementUrl")}
+            placeholder="Optional custom payout disbursement API base URL"
           />
 
-          <div>
-            <FieldLabel>Status</FieldLabel>
-            <RadioGroup
-              name="jazzcashStatus"
-              value={values.jazzcash.status}
-              onChange={(status) => updateStatus("jazzcash", status)}
-              className="mt-2"
-            />
-          </div>
-
-          <div>
-            <FieldLabel>Sandbox</FieldLabel>
-            <RadioGroup
-              name="jazzcashSandbox"
-              value={values.jazzcash.sandbox}
-              onChange={update("jazzcash", "sandbox")}
-              className="mt-2"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel>Status</FieldLabel>
+              <RadioGroup
+                name="jazzcashStatus"
+                value={values.jazzcash.status}
+                onChange={(status) => updateStatus("jazzcash", status)}
+                className="mt-2"
+              />
+            </div>
+            <div>
+              <FieldLabel>Sandbox</FieldLabel>
+              <RadioGroup
+                name="jazzcashSandbox"
+                value={values.jazzcash.sandbox}
+                onChange={(sandbox) => setValues((c) => ({ ...c, jazzcash: { ...c.jazzcash, sandbox } }))}
+                className="mt-2"
+              />
+            </div>
           </div>
         </div>
       </Section>
 
-      <Section title="Cash">
-        <div className="space-y-4">
-          <Field label="Name" value={values.cash.name} onChange={update("cash", "name")} />
+      <Section title="Cash & Wallet">
+        <div className="grid gap-6 sm:grid-cols-2">
           <div>
-            <FieldLabel>Status</FieldLabel>
+            <FieldLabel>Cash Payment Status</FieldLabel>
             <RadioGroup
               name="cashStatus"
               value={values.cash.status}
@@ -239,14 +370,8 @@ export default function PaymentSettings() {
               className="mt-2"
             />
           </div>
-        </div>
-      </Section>
-
-      <Section title="Wallet">
-        <div className="space-y-4">
-          <Field label="Name" value={values.wallet.name} onChange={update("wallet", "name")} />
           <div>
-            <FieldLabel>Status</FieldLabel>
+            <FieldLabel>Digital Wallet Payment Status</FieldLabel>
             <RadioGroup
               name="walletStatus"
               value={values.wallet.status}

@@ -6,9 +6,9 @@ import "leaflet/dist/leaflet.css";
 import { MapPin, RefreshCw, Car } from "lucide-react";
 import { useDriversStore } from "../store/driverStore";
 import { useRemoteList } from "../api/collection.js";
+import { useRemoteSettings } from "../api/settings.js";
 
-/* Map ka center API/settings se; tak tak neutral world view. */
-const QUETTA = [0, 0];
+const DEFAULT_CENTER = [31.5204, 74.3587];
 
 /** Leaflet tooltip HTML render karta hai — record text escape karo (BUG-21). */
 const escapeHtml = (value) =>
@@ -20,6 +20,16 @@ const escapeHtml = (value) =>
 export default function OnlineDrivers() {
   const { drivers } = useDriversStore();
   const [locationRows, , , locationMeta] = useRemoteList("/admin/drivers/online-map");
+  const { values: mapSettings } = useRemoteSettings("sasti-sawari-map-settings", {
+    defaultLat: String(DEFAULT_CENTER[0]),
+    defaultLng: String(DEFAULT_CENTER[1]),
+  });
+
+  const mapCenter = useMemo(() => {
+    const lat = Number(mapSettings?.defaultLat);
+    const lng = Number(mapSettings?.defaultLng);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : DEFAULT_CENTER;
+  }, [mapSettings?.defaultLat, mapSettings?.defaultLng]);
 
   const mapContainer = useRef(null);
   const mapRef = useRef(null);
@@ -52,10 +62,14 @@ export default function OnlineDrivers() {
 
   /* map ek hi dafa banta hai */
   useEffect(() => {
-    if (!mapContainer.current || mapRef.current) return;
+    if (!containerReady()) return undefined;
+
+    function containerReady() {
+      return Boolean(mapContainer.current && !mapRef.current);
+    }
 
     const map = L.map(mapContainer.current, {
-      center: QUETTA,
+      center: mapCenter,
       zoom: 12,
       zoomControl: true,
       attributionControl: true,
@@ -75,6 +89,12 @@ export default function OnlineDrivers() {
       markersRef.current = [];
     };
   }, []);
+
+  useEffect(() => {
+    if (mapRef.current && onlineDrivers.length === 0) {
+      mapRef.current.setView(mapCenter, 12);
+    }
+  }, [mapCenter, onlineDrivers.length]);
 
   /* online drivers ke green dots */
   useEffect(() => {
@@ -110,7 +130,7 @@ export default function OnlineDrivers() {
     setRefreshing(true);
     if (map) {
       map.closePopup();
-      map.setView(QUETTA, 12);
+      map.setView(mapCenter, 12);
     }
     locationMeta.reload?.();
     setRefreshing(false);

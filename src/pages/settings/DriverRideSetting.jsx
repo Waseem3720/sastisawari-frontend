@@ -30,7 +30,7 @@ const defaults = {
 const distanceTypes = ["Km", "Miles"];
 
 export default function DriverRideSetting() {
-  const { values, update } = useSettingsStore(STORAGE_KEY, defaults);
+  const { values, update, setValues } = useSettingsStore(STORAGE_KEY, defaults);
   const [rideTiming, setRideTiming] = useState({
     offerTimeoutSeconds: "",
     searchTimerSeconds: "",
@@ -46,12 +46,26 @@ export default function DriverRideSetting() {
           offerTimeoutSeconds: data.offer_timeout_seconds || "",
           searchTimerSeconds: data.search_timer_seconds || "",
         });
+        setValues((current) => ({
+          ...current,
+          ...(data.driver_search_radius_km != null && { radius: Number(data.driver_search_radius_km) }),
+          ...(data.min_accept_amount != null && { minAcceptAmount: Number(data.min_accept_amount) }),
+          ...(data.min_bid_below_zone_percent != null && {
+            minBidBelowZone: Number(data.min_bid_below_zone_percent),
+          }),
+          ...(typeof data.require_document_verification === "boolean" && {
+            documentVerification: data.require_document_verification ? "Yes" : "No",
+          }),
+          ...(typeof data.auto_approve_drivers === "boolean" && {
+            autoApprove: data.auto_approve_drivers ? "Yes" : "No",
+          }),
+        }));
       })
       .catch((error) => alive && showToast(error.message, "error"));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [setValues]);
 
   const handleSave = async () => {
     try {
@@ -64,6 +78,11 @@ export default function DriverRideSetting() {
           api.put("/admin/settings/ride", {
             offer_timeout_seconds: Number(rideTiming.offerTimeoutSeconds),
             search_timer_seconds: Number(rideTiming.searchTimerSeconds),
+            driver_search_radius_km: Number(values.radius || 0),
+            min_accept_amount: Number(values.minAcceptAmount || 0),
+            min_bid_below_zone_percent: Number(values.minBidBelowZone || 0),
+            require_document_verification: values.documentVerification !== "No",
+            auto_approve_drivers: values.autoApprove === "Yes",
           })
         );
       }

@@ -8,7 +8,7 @@ services:
     container_name: sastisawari-frontend
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "127.0.0.1:3000:80"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ || exit 1"]
       interval: 15s
