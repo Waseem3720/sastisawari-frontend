@@ -25,7 +25,7 @@ const StatusSelect = ({ value, onChange }) => (
     value={value}
     onChange={(event) => onChange(event.target.value)}
     aria-label="Ticket status"
-    className={`h-9 cursor-pointer rounded-lg border px-2.5 text-[12.5px] font-semibold outline-none transition focus:ring-2 focus:ring-brand/20 ${statusTone(
+    className={`h-9 cursor-pointer rounded-lg border px-2.5 text-[12.5px] font-semibold outline-none transition ${statusTone(
       value
     )}`}
   >

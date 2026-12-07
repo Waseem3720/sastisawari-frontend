@@ -43,7 +43,7 @@ export default function CancelingReasonSettings() {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1080px]"
+     
       title="Canceling Reason"
       action={
         <button

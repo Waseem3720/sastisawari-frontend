@@ -72,7 +72,7 @@ export default function TaxesSettings() {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1100px]"
+     
       title="Tax"
       action={
         <button
@@ -213,7 +213,7 @@ export default function TaxesSettings() {
                 value={draft.type}
                 options={taxTypes}
                 onChange={setDraftField("type")}
-                variant="filled"
+                variant="soft"
                 className="mt-2"
               />
             </div>
@@ -226,7 +226,7 @@ export default function TaxesSettings() {
                 value={draft.country}
                 options={countryNames}
                 onChange={setDraftField("country")}
-                variant="filled"
+                variant="soft"
                 searchable
                 searchPlaceholder="Search country"
                 className="mt-2"

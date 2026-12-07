@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
-import { Globe, KeyRound, Link2, PlugZap, Smartphone, Upload } from "lucide-react";
+import {
+  BellRing,
+  Globe,
+  KeyRound,
+  Link2,
+  PlugZap,
+  ShieldCheck,
+  Smartphone,
+  Upload,
+} from "lucide-react";
 import {
   ConnectionStatusBadge,
   FieldLabel,
   SaveBar,
-  Section,
   SettingInput,
   SettingsShell,
+  Switch,
   useSettingsStore,
 } from "../../components/SettingsUI.jsx";
 import { api } from "../../api/client.js";
@@ -26,6 +35,65 @@ const defaults = {
   last_tested_at: null,
   last_test_error: null,
 };
+
+/** Ek integration ka card — left/right column dono isi shape par bante hain. */
+function IntegrationCard({
+  icon: Icon,
+  title,
+  description,
+  enableLabel,
+  enabled,
+  onToggle,
+  status,
+  testedAt,
+  error,
+  onTest,
+  testing,
+  testLabel,
+  children,
+}) {
+  return (
+    <section className="flex h-full flex-col overflow-hidden rounded-[22px] bg-surface shadow-[0_14px_34px_-28px_rgba(20,22,28,0.7)] ring-1 ring-line/70">
+      <div className="flex items-start gap-3.5 border-b border-line-soft p-5">
+        <span className="grid size-12 flex-none place-items-center rounded-2xl bg-brand text-white shadow-[0_12px_24px_-16px_rgba(212,13,22,0.95)]">
+          <Icon size={22} strokeWidth={1.9} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-bold tracking-tight text-ink">{title}</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">{description}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-4 border-b border-line-soft bg-page/60 px-5 py-3.5">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-semibold text-ink">{enableLabel}</p>
+          <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] font-medium text-ink-soft">
+            <span
+              className={`size-1.5 rounded-full ${enabled ? "bg-green-text" : "bg-ink-muted/60"}`}
+            />
+            {enabled ? "Active" : "Disabled"}
+          </p>
+        </div>
+        <Switch checked={Boolean(enabled)} onChange={onToggle} label={enableLabel} />
+      </div>
+
+      <div className={`flex-1 space-y-5 p-5 ${enabled ? "" : "opacity-70"}`}>{children}</div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft bg-page/40 px-5 py-3.5">
+        <ConnectionStatusBadge status={status} testedAt={testedAt} errorMessage={error} />
+        <button
+          type="button"
+          onClick={onTest}
+          disabled={testing}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-dark active:scale-95 disabled:opacity-50"
+        >
+          <PlugZap size={15} />
+          {testing ? "Testing…" : testLabel}
+        </button>
+      </div>
+    </section>
+  );
+}
 
 export default function GeneralSetting() {
   const { values, update, setValues } = useSettingsStore(STORAGE_KEY, defaults);
@@ -78,7 +146,10 @@ export default function GeneralSetting() {
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (!parsed.project_id || !parsed.client_email || !parsed.private_key) {
-        showToast("Invalid Firebase service account JSON (missing project_id, client_email, or private_key)", "error");
+        showToast(
+          "Invalid Firebase service account JSON (missing project_id, client_email, or private_key)",
+          "error"
+        );
         return;
       }
       setFcm((current) => ({
@@ -130,7 +201,7 @@ export default function GeneralSetting() {
         return;
       }
 
-      showToast("General & integration settings saved securely");
+      showToast("Push & sign-in settings saved");
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -186,53 +257,43 @@ export default function GeneralSetting() {
     }
   };
 
+  const storedJson = fcm.jsonFile || (fcm.hasServiceAccount ? "Encrypted JSON stored" : "");
+
   return (
     <SettingsShell
-      title="General Setting"
-      description="Configure Google OAuth Sign-In and Firebase Cloud Messaging (FCM). All private keys and client secrets are AES-256-GCM encrypted in PostgreSQL and never exposed to browsers or apps."
+      plain
+     
+      title="Push & Sign-In"
+      description="Firebase push notifications and Google Sign-In for the passenger and driver apps."
     >
-      <Section
-        first
-        title="Firebase Push Notifications (FCM)"
-        description="Uploads and encrypts Firebase Service Account JSON (`private_key`) for live OAuth2 + FCM HTTP v1 push dispatch."
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-3 text-[14px] font-semibold text-ink">
-            <input
-              type="checkbox"
-              checked={fcm.isActive}
-              onChange={(e) => setFcm((current) => ({ ...current, isActive: e.target.checked }))}
-              className="size-4 accent-brand"
-            />
-            Enable Push Notifications
-          </label>
-          <div className="flex flex-wrap items-center gap-3">
-            <ConnectionStatusBadge
-              status={fcm.lastTestStatus}
-              testedAt={fcm.lastTestedAt}
-              errorMessage={fcm.lastTestError}
-            />
-            <button
-              type="button"
-              onClick={testFcm}
-              disabled={testingFcm}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-brand px-4 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
-            >
-              <PlugZap size={15} />
-              {testingFcm ? "Testing…" : "Test FCM"}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+        <IntegrationCard
+          icon={BellRing}
+          title="Firebase Push Notifications"
+          enableLabel="Enable Push Notifications"
+          enabled={fcm.isActive}
+          onToggle={(next) => setFcm((current) => ({ ...current, isActive: next }))}
+          status={fcm.lastTestStatus}
+          testedAt={fcm.lastTestedAt}
+          error={fcm.lastTestError}
+          onTest={testFcm}
+          testing={testingFcm}
+          testLabel="Test FCM"
+        >
           <div>
             <FieldLabel>Notification Sender Key</FieldLabel>
             <SettingInput
               icon={KeyRound}
               type="password"
               value={fcm.senderKey}
-              onChange={(event) => setFcm((current) => ({ ...current, senderKey: event.target.value }))}
-              placeholder={fcm.hasSenderKey ? "Configured (hidden — leave blank to keep existing)" : "Optional FCM Sender Key"}
+              onChange={(event) =>
+                setFcm((current) => ({ ...current, senderKey: event.target.value }))
+              }
+              placeholder={
+                fcm.hasSenderKey
+                  ? "Configured (hidden — leave blank to keep existing)"
+                  : "Optional FCM Sender Key"
+              }
               ariaLabel="Notification Sender Key"
             />
           </div>
@@ -244,23 +305,34 @@ export default function GeneralSetting() {
               type="password"
               value={fcm.webKey}
               onChange={(event) => setFcm((current) => ({ ...current, webKey: event.target.value }))}
-              placeholder={fcm.hasWebKey ? "Configured (hidden — leave blank to keep existing)" : "Optional Web Push Key"}
+              placeholder={
+                fcm.hasWebKey
+                  ? "Configured (hidden — leave blank to keep existing)"
+                  : "Optional Web Push Key"
+              }
               ariaLabel="Web Notification Key"
             />
           </div>
 
-          <div className="sm:col-span-2">
-            <FieldLabel>Firebase Service Account JSON {fcm.projectId ? `(Project: ${fcm.projectId})` : ""}</FieldLabel>
-            <label className="mt-2 flex h-[108px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line bg-input px-4 text-center transition-all duration-200 hover:border-brand/50 hover:bg-brand-soft/30">
-              <span className="flex items-center gap-2 text-[14.5px] font-semibold text-ink">
-                {fcm.jsonFile || (fcm.hasServiceAccount ? "Encrypted service account JSON stored" : "Upload Service Account JSON File")}
-                <Upload size={18} strokeWidth={1.9} className="flex-none text-ink-soft" />
-              </span>
-              {(fcm.jsonFile || fcm.hasServiceAccount) && (
-                <span className="max-w-full truncate text-[12px] text-ink-soft">
-                  Click to replace private key credentials
-                </span>
+          <div>
+            <FieldLabel>
+              Firebase Service Account JSON{" "}
+              {fcm.projectId && (
+                <span className="font-medium text-ink-soft">({fcm.projectId})</span>
               )}
+            </FieldLabel>
+            <label className="mt-2 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-input px-4 py-6 text-center transition-all duration-200 hover:border-brand hover:bg-brand-soft/40">
+              <span className="grid size-10 place-items-center rounded-full bg-brand-soft text-brand">
+                <Upload size={18} strokeWidth={1.9} />
+              </span>
+              <span className="mt-1 text-[13.5px] font-semibold text-ink">
+                {fcm.jsonFile || (fcm.hasServiceAccount ? "Encrypted service account JSON stored" : "Upload Service Account JSON File")}
+              </span>
+              <span className="max-w-full truncate text-[11.5px] text-ink-soft">
+                {fcm.jsonFile || fcm.hasServiceAccount
+                  ? "Click to replace private key credentials"
+                  : "Choose a .json file exported from Firebase"}
+              </span>
               <input
                 type="file"
                 accept=".json,application/json"
@@ -269,42 +341,21 @@ export default function GeneralSetting() {
               />
             </label>
           </div>
-        </div>
-      </Section>
+        </IntegrationCard>
 
-      <Section
-        title="Google Sign-In / OAuth"
-        description="Controls Google Sign-In strictly for the Passenger and Driver mobile apps (/api/v1/auth/google). Client Secret is AES-256-GCM encrypted in PostgreSQL and never leaves the backend."
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-3 text-[14px] font-semibold text-ink">
-            <input
-              type="checkbox"
-              checked={Boolean(values.googleEnabled)}
-              onChange={(e) => update("googleEnabled")(e.target.checked)}
-              className="size-4 accent-brand"
-            />
-            Enable Google Sign-In
-          </label>
-          <div className="flex flex-wrap items-center gap-3">
-            <ConnectionStatusBadge
-              status={values.last_test_status}
-              testedAt={values.last_tested_at}
-              errorMessage={values.last_test_error}
-            />
-            <button
-              type="button"
-              onClick={testGoogleOAuth}
-              disabled={testingGoogle}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-brand px-4 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
-            >
-              <PlugZap size={15} />
-              {testingGoogle ? "Testing…" : "Test Google OAuth"}
-            </button>
-          </div>
-        </div>
-
-        <div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+        <IntegrationCard
+          icon={ShieldCheck}
+          title="Google Sign-In / OAuth"
+          enableLabel="Enable Google Sign-In"
+          enabled={values.googleEnabled}
+          onToggle={update("googleEnabled")}
+          status={values.last_test_status}
+          testedAt={values.last_tested_at}
+          error={values.last_test_error}
+          onTest={testGoogleOAuth}
+          testing={testingGoogle}
+          testLabel="Test Google OAuth"
+        >
           <div>
             <FieldLabel>Web OAuth Client ID (Primary)</FieldLabel>
             <SettingInput
@@ -317,42 +368,46 @@ export default function GeneralSetting() {
           </div>
 
           <div>
-            <FieldLabel info="Kept strictly server-side (AES-256-GCM encrypted) for OAuth authorization code exchange.">
-              Google Client Secret (Server-Only)
-            </FieldLabel>
+            <FieldLabel>Google Client Secret</FieldLabel>
             <SettingInput
               icon={KeyRound}
               type="password"
               value={values.clientSecret || ""}
               onChange={update("clientSecret")}
-              placeholder={values.hasClientSecret ? "Configured (hidden — leave blank to keep existing)" : "GOCSPX-..."}
+              placeholder={
+                values.hasClientSecret
+                  ? "Configured (hidden — leave blank to keep existing)"
+                  : "GOCSPX-..."
+              }
               ariaLabel="Google Client Secret"
             />
           </div>
 
-          <div>
-            <FieldLabel>Android OAuth Client ID (Optional)</FieldLabel>
-            <SettingInput
-              icon={Smartphone}
-              value={values.androidClientId || ""}
-              onChange={update("androidClientId")}
-              placeholder="Android Client ID for mobile audience verification"
-              ariaLabel="Android OAuth Client ID"
-            />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <FieldLabel>Android Client ID (Optional)</FieldLabel>
+              <SettingInput
+                icon={Smartphone}
+                value={values.androidClientId || ""}
+                onChange={update("androidClientId")}
+                placeholder="Android client ID"
+                ariaLabel="Android OAuth Client ID"
+              />
+            </div>
+
+            <div>
+              <FieldLabel>iOS Client ID (Optional)</FieldLabel>
+              <SettingInput
+                icon={Smartphone}
+                value={values.iosClientId || ""}
+                onChange={update("iosClientId")}
+                placeholder="iOS client ID"
+                ariaLabel="iOS OAuth Client ID"
+              />
+            </div>
           </div>
 
           <div>
-            <FieldLabel>iOS OAuth Client ID (Optional)</FieldLabel>
-            <SettingInput
-              icon={Smartphone}
-              value={values.iosClientId || ""}
-              onChange={update("iosClientId")}
-              placeholder="iOS Client ID for mobile audience verification"
-              ariaLabel="iOS OAuth Client ID"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
             <FieldLabel>Authorized Redirect URI</FieldLabel>
             <SettingInput
               icon={Link2}
@@ -362,8 +417,8 @@ export default function GeneralSetting() {
               ariaLabel="Authorized Redirect URI"
             />
           </div>
-        </div>
-      </Section>
+        </IntegrationCard>
+      </div>
 
       <SaveBar onSave={handleSave} />
     </SettingsShell>

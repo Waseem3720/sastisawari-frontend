@@ -19,7 +19,7 @@ export default function AboutAppSettings() {
   };
 
   return (
-    <SettingsShell maxWidth="max-w-[1180px]" title="About App">
+    <SettingsShell title="About App">
       <RichTextEditor
         value={values.content}
         onChange={(html) => setValues((current) => ({ ...current, content: html }))}

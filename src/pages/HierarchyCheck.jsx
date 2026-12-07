@@ -43,7 +43,7 @@ export default function HierarchyCheck() {
 
       <section className="animate-rise mt-5 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line/70 transition-colors duration-300 sm:p-6">
         <form onSubmit={submit} className="flex flex-wrap items-center gap-3">
-          <div className="flex h-12 min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-4 transition focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+          <div className="flex h-12 min-w-[220px] flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-4 transition focus-within:border-brand">
             <Search size={18} className="flex-none text-ink-muted" />
             <input
               type="text"

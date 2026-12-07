@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { PlugZap } from "lucide-react";
+import { Banknote, CreditCard, PlugZap, Wallet } from "lucide-react";
 import {
   ConnectionStatusBadge,
   FieldLabel,
   RadioGroup,
   SaveBar,
-  Section,
+  SettingsCard,
   SettingInput,
   SettingsShell,
 } from "../../components/SettingsUI.jsx";
@@ -164,7 +164,7 @@ export default function PaymentSettings() {
           hasIntegritySalt: Boolean(jcSaved?.has_integrity_salt ?? current.jazzcash.hasIntegritySalt),
         },
       }));
-      showToast("Payment settings saved securely");
+      showToast("Payment settings saved");
     } catch (error) {
       showToast(error.message, "error");
     } finally {
@@ -221,25 +221,52 @@ export default function PaymentSettings() {
 
   return (
     <SettingsShell
+      plain
       title="Payment"
-      description="Only EasyPaisa, JazzCash, Cash and Wallet are supported. Passwords and HMAC Integrity Salts are encrypted in PostgreSQL and never exposed on GET. Top-up webhook: POST /api/v1/wallet/topup/callback/:gateway | Payout webhook: POST /api/v1/payouts/callback/:provider"
+      description="Enable EasyPaisa, JazzCash, Cash and Wallet and keep their merchant credentials."
     >
-      <Section first title="Easypaisa">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <ConnectionStatusBadge
-            status={values.easypaisa.lastTestStatus}
-            testedAt={values.easypaisa.lastTestedAt}
-            errorMessage={values.easypaisa.lastTestError}
-          />
-          <button
-            type="button"
-            onClick={() => testGateway("easypaisa")}
-            disabled={testingGw === "easypaisa"}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-brand px-4 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
-          >
-            <PlugZap size={15} />
-            {testingGw === "easypaisa" ? "Testing…" : "Test EasyPaisa"}
-          </button>
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+      <SettingsCard
+        icon={Wallet}
+        title="Easypaisa"
+        footer={
+          <>
+            <ConnectionStatusBadge
+              status={values.easypaisa.lastTestStatus}
+              testedAt={values.easypaisa.lastTestedAt}
+              errorMessage={values.easypaisa.lastTestError}
+            />
+            <button
+              type="button"
+              onClick={() => testGateway("easypaisa")}
+              disabled={testingGw === "easypaisa"}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-dark active:scale-95 disabled:opacity-50"
+            >
+              <PlugZap size={15} />
+              {testingGw === "easypaisa" ? "Testing…" : "Test EasyPaisa"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-4 rounded-xl border border-line-soft bg-page/50 p-3.5 sm:grid-cols-2">
+          <div>
+            <FieldLabel>Status</FieldLabel>
+            <RadioGroup
+              name="easypaisaStatus"
+              value={values.easypaisa.status}
+              onChange={(status) => updateStatus("easypaisa", status)}
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <FieldLabel>Sandbox</FieldLabel>
+            <RadioGroup
+              name="easypaisaSandbox"
+              value={values.easypaisa.sandbox}
+              onChange={(sandbox) => setValues((c) => ({ ...c, easypaisa: { ...c.easypaisa, sandbox } }))}
+              className="mt-2"
+            />
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -257,7 +284,7 @@ export default function PaymentSettings() {
             type="password"
             value={values.easypaisa.integritySalt}
             onChange={update("easypaisa", "integritySalt")}
-            placeholder={values.easypaisa.hasIntegritySalt ? "Configured (hidden — leave blank to keep existing)" : "Enter HMAC verification secret"}
+            placeholder={values.easypaisa.hasIntegritySalt ? "Configured (hidden — leave blank to keep existing)" : "Enter integrity salt / checksum key"}
           />
           <Field label="Account Number" value={values.easypaisa.accountNumber} onChange={update("easypaisa", "accountNumber")} />
           <Field
@@ -266,46 +293,50 @@ export default function PaymentSettings() {
             onChange={update("easypaisa", "disbursementUrl")}
             placeholder="Optional custom payout disbursement API base URL"
           />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <FieldLabel>Status</FieldLabel>
-              <RadioGroup
-                name="easypaisaStatus"
-                value={values.easypaisa.status}
-                onChange={(status) => updateStatus("easypaisa", status)}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <FieldLabel>Sandbox</FieldLabel>
-              <RadioGroup
-                name="easypaisaSandbox"
-                value={values.easypaisa.sandbox}
-                onChange={(sandbox) => setValues((c) => ({ ...c, easypaisa: { ...c.easypaisa, sandbox } }))}
-                className="mt-2"
-              />
-            </div>
-          </div>
         </div>
-      </Section>
+      </SettingsCard>
 
-      <Section title="Jazzcash">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <ConnectionStatusBadge
-            status={values.jazzcash.lastTestStatus}
-            testedAt={values.jazzcash.lastTestedAt}
-            errorMessage={values.jazzcash.lastTestError}
-          />
-          <button
-            type="button"
-            onClick={() => testGateway("jazzcash")}
-            disabled={testingGw === "jazzcash"}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-brand px-4 text-xs font-semibold text-brand transition hover:bg-brand-soft disabled:opacity-50"
-          >
-            <PlugZap size={15} />
-            {testingGw === "jazzcash" ? "Testing…" : "Test JazzCash"}
-          </button>
+      <SettingsCard
+        icon={CreditCard}
+        title="Jazzcash"
+        footer={
+          <>
+            <ConnectionStatusBadge
+              status={values.jazzcash.lastTestStatus}
+              testedAt={values.jazzcash.lastTestedAt}
+              errorMessage={values.jazzcash.lastTestError}
+            />
+            <button
+              type="button"
+              onClick={() => testGateway("jazzcash")}
+              disabled={testingGw === "jazzcash"}
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-dark active:scale-95 disabled:opacity-50"
+            >
+              <PlugZap size={15} />
+              {testingGw === "jazzcash" ? "Testing…" : "Test JazzCash"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-4 rounded-xl border border-line-soft bg-page/50 p-3.5 sm:grid-cols-2">
+          <div>
+            <FieldLabel>Status</FieldLabel>
+            <RadioGroup
+              name="jazzcashStatus"
+              value={values.jazzcash.status}
+              onChange={(status) => updateStatus("jazzcash", status)}
+              className="mt-2"
+            />
+          </div>
+          <div>
+            <FieldLabel>Sandbox</FieldLabel>
+            <RadioGroup
+              name="jazzcashSandbox"
+              value={values.jazzcash.sandbox}
+              onChange={(sandbox) => setValues((c) => ({ ...c, jazzcash: { ...c.jazzcash, sandbox } }))}
+              className="mt-2"
+            />
+          </div>
         </div>
 
         <div className="space-y-4">
@@ -327,7 +358,7 @@ export default function PaymentSettings() {
             type="password"
             value={values.jazzcash.integritySalt}
             onChange={update("jazzcash", "integritySalt")}
-            placeholder={values.jazzcash.hasIntegritySalt ? "Configured (hidden — leave blank to keep existing)" : "HMAC Integrity Salt"}
+            placeholder={values.jazzcash.hasIntegritySalt ? "Configured (hidden — leave blank to keep existing)" : "Integrity salt"}
           />
           <Field
             label="Payout Disbursement Base URL (Optional)"
@@ -335,31 +366,10 @@ export default function PaymentSettings() {
             onChange={update("jazzcash", "disbursementUrl")}
             placeholder="Optional custom payout disbursement API base URL"
           />
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <FieldLabel>Status</FieldLabel>
-              <RadioGroup
-                name="jazzcashStatus"
-                value={values.jazzcash.status}
-                onChange={(status) => updateStatus("jazzcash", status)}
-                className="mt-2"
-              />
-            </div>
-            <div>
-              <FieldLabel>Sandbox</FieldLabel>
-              <RadioGroup
-                name="jazzcashSandbox"
-                value={values.jazzcash.sandbox}
-                onChange={(sandbox) => setValues((c) => ({ ...c, jazzcash: { ...c.jazzcash, sandbox } }))}
-                className="mt-2"
-              />
-            </div>
-          </div>
         </div>
-      </Section>
+      </SettingsCard>
 
-      <Section title="Cash & Wallet">
+      <SettingsCard icon={Banknote} title="Cash & Wallet" className="lg:col-span-2">
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
             <FieldLabel>Cash Payment Status</FieldLabel>
@@ -380,7 +390,8 @@ export default function PaymentSettings() {
             />
           </div>
         </div>
-      </Section>
+      </SettingsCard>
+      </div>
 
       <SaveBar onSave={saving ? () => {} : save} label={saving ? "Saving…" : "Save"} />
     </SettingsShell>

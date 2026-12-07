@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import {
   CloudFog,
   CloudLightning,
@@ -14,6 +13,7 @@ import {
   FieldLabel,
   SaveBar,
   SettingInput,
+  SettingsShell,
   useSettingsStore,
 } from "../../components/SettingsUI.jsx";
 const STORAGE_KEY = "sasti-sawari-surge-settings";
@@ -32,7 +32,7 @@ const defaults = {
   cooldown: 100,
   mediumTierRatio: 1.5,
   criticalTierRatio: 3,
-  /* Weather surge — barish / fog / storm mein driver charges barha sakta hai */
+  /* Weather surge — driver can raise charges in rain, fog or storm */
   weatherSurgeEnabled: true,
   weatherDriverIncrease: true,
   weatherRain: true,
@@ -60,10 +60,10 @@ const BASE_FARE = 10;
 
 const tierBadgeClass = {
   "No Surge": "bg-table-head text-ink-soft",
-  Low: "bg-amber-bg text-orange-text/15",
-  Medium: "bg-orange-bg text-orange-text/15",
-  High: "bg-orange-bg text-red-text/20",
-  Critical: "bg-brand-soft text-brand",
+  Low: "bg-amber-bg text-amber-text",
+  Medium: "bg-orange-bg text-orange-text",
+  High: "bg-red-bg text-red-text",
+  Critical: "bg-brand text-white",
 };
 
 const trim = (value) => String(Number(value.toFixed(2)));
@@ -95,19 +95,23 @@ function Toggle({ label, checked, onChange, id }) {
   );
 }
 
-function Card({ icon: Icon, iconClass, title, description, children }) {
+function Card({ icon: Icon, title, description, children, className = "" }) {
   return (
-    <section className="animate-rise mt-5 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line/70 transition-colors duration-300 sm:p-6">
-      <div className="flex items-start gap-4">
-        <span className={`grid size-12 flex-none place-items-center rounded-xl ${iconClass}`}>
-          <Icon size={22} strokeWidth={1.9} />
+    <section
+      className={`flex h-full flex-col rounded-2xl border border-line-soft bg-page/60 p-4 transition-colors duration-300 sm:p-5 ${className}`}
+    >
+      <div className="flex items-start gap-3.5">
+        <span
+          className={`grid size-12 flex-none place-items-center rounded-2xl bg-brand text-white shadow-[0_12px_24px_-16px_rgba(212,13,22,0.95)]`}
+        >
+          <Icon size={21} strokeWidth={1.9} />
         </span>
-        <div>
-          <h3 className="text-[17px] font-bold text-ink">{title}</h3>
-          <p className="mt-0.5 text-[13px] leading-relaxed text-ink-soft">{description}</p>
+        <div className="min-w-0">
+          <h3 className="text-[16px] font-bold tracking-tight text-ink">{title}</h3>
+          <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-ink-soft">{description}</p>
         </div>
       </div>
-      <div className="mt-5">{children}</div>
+      <div className="mt-4 flex-1">{children}</div>
     </section>
   );
 }
@@ -177,30 +181,64 @@ export default function SurgePricingSettings() {
   const weatherTotal = BASE_FARE + weatherPremium;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">
-          Surge Pricing Settings
-        </h2>
-        <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-brand">
-          <Link to="/" className="text-ink-soft transition hover:text-brand">
-            Dashboard
-          </Link>
-          <span className="font-medium text-ink-soft">/</span>
-          <span className="text-ink-soft">Settings</span>
-          <span className="font-medium text-ink-soft">/</span>
-          <span>Surge Pricing Settings</span>
-        </p>
-        <p className="mt-3 max-w-3xl text-[13.5px] text-ink-soft">
-          Configure how surge automatically reacts to demand. Surge runs whenever this is enabled.
-        </p>
+    <SettingsShell
+      title="Surge Pricing Settings"
+      description="How surge pricing reacts to demand."
+    >
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-line-soft bg-page/60 p-4 transition-colors duration-300">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+            Surge Status
+          </p>
+          <p
+            className={`mt-1.5 flex items-center gap-2 text-[16px] font-extrabold tracking-tight ${
+              values.enabled ? "text-green-text" : "text-ink-muted"
+            }`}
+          >
+            <span
+              className={`size-2 rounded-full ${values.enabled ? "bg-green-text" : "bg-ink-muted/60"}`}
+            />
+            {values.enabled ? "Enabled" : "Disabled"}
+          </p>
+          <p className="mt-0.5 text-[11.5px] text-ink-muted">Master switch</p>
+        </div>
+
+        <div className="rounded-2xl border border-line-soft bg-page/60 p-4 transition-colors duration-300">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+            Current Tier
+          </p>
+          <p className="mt-1.5 text-[16px] font-extrabold tracking-tight text-brand">{tier}</p>
+          <p className="mt-0.5 text-[11.5px] text-ink-muted">At {surgeRatio.toFixed(2)} demand ratio</p>
+        </div>
+
+        <div className="rounded-2xl border border-line-soft bg-page/60 p-4 transition-colors duration-300">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+            Multiplier
+          </p>
+          <p className="mt-1.5 text-[16px] font-extrabold tracking-tight text-ink">
+            ×{multiplier.toFixed(1)}
+          </p>
+          <p className="mt-0.5 text-[11.5px] text-ink-muted">
+            Range ×{num(values.minMultiplier, 1.1).toFixed(1)} – ×{num(values.maxMultiplier, 2.5).toFixed(1)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-line-soft bg-page/60 p-4 transition-colors duration-300">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+            Example Customer Fare
+          </p>
+          <p className="mt-1.5 text-[16px] font-extrabold tracking-tight text-ink">
+            ${customerTotal.toFixed(2)}
+          </p>
+          <p className="mt-0.5 text-[11.5px] text-ink-muted">From ${BASE_FARE.toFixed(2)} base fare</p>
+        </div>
       </div>
 
       <Card
+        className="mt-4"
         icon={Zap}
-        iconClass="bg-brand-soft text-brand"
         title="Surge Pricing"
-        description="Master switches for the entire system."
+        description="Turn surge pricing on or off."
       >
         <div className="flex items-center justify-between gap-4">
           <FieldLabel info="Turning this off disables surge pricing for every zone.">
@@ -215,12 +253,12 @@ export default function SurgePricingSettings() {
       </Card>
 
       <Card
+        className="mt-4"
         icon={TrendingUp}
-        iconClass="bg-green-bg text-green-text"
         title="Demand & Pricing"
-        description="Thresholds that decide when surge triggers and how much it goes up."
+        description="When surge starts and how much it adds."
       >
-        <div className="space-y-5">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <FieldLabel info="Minimum live ride requests in a zone before surge can start.">
               Minimum Rides to Trigger
@@ -313,13 +351,13 @@ export default function SurgePricingSettings() {
         </div>
       </Card>
 
+      <div className="mt-4 grid items-stretch gap-5 lg:grid-cols-2">
       <Card
         icon={Droplets}
-        iconClass="bg-violet-bg text-violet-text/15"
         title="Bubble Surge"
-        description="How surge zones spawn at hot pickups, grow with demand, and cool down once it subsides."
+        description="How surge bubbles grow and cool down."
       >
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div>
             <FieldLabel info="Radius of a new surge bubble when it first appears.">
               Initial Radius (km)
@@ -402,13 +440,12 @@ export default function SurgePricingSettings() {
 
       <Card
         icon={CloudRain}
-        iconClass="bg-blue-bg text-blue-text"
         title="Weather Surge"
-        description="Jab barish zyada ho, fog ho (motorway ya city) ya storm / burst aaye to driver apne charges barha sakta hai."
+        description="Extra charge in rain, fog or storm."
       >
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <FieldLabel info="Weather surge ko poora on / off karta hai.">
+            <FieldLabel info="Turns weather surge on or off for the whole platform.">
               Enable Weather Surge
             </FieldLabel>
             <Toggle
@@ -418,8 +455,8 @@ export default function SurgePricingSettings() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line-soft pt-5">
-            <FieldLabel info="On hone par weather ke waqt driver apni fare request mein izafa kar sakta hai.">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <FieldLabel info="When enabled, the driver can increase the fare during bad weather.">
               Driver Can Increase Charges
             </FieldLabel>
             <Toggle
@@ -429,8 +466,8 @@ export default function SurgePricingSettings() {
             />
           </div>
 
-          <div className="border-t border-line-soft pt-5">
-            <FieldLabel info="Jin weather conditions par extra charges lagein.">
+          <div className="min-w-0">
+            <FieldLabel info="Weather conditions that trigger the extra charge.">
               Weather Conditions
             </FieldLabel>
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -456,15 +493,15 @@ export default function SurgePricingSettings() {
             </div>
           </div>
 
-          <div className="border-t border-line-soft pt-5">
-            <FieldLabel info="Extra charge percentage mein ho ya fixed amount mein.">
+          <div className="min-w-0">
+            <FieldLabel info="Choose whether the extra charge is a percentage or a fixed amount.">
               Charge Type
             </FieldLabel>
             <select
               value={weatherChargeType}
               onChange={update("weatherChargeType")}
               aria-label="Weather Charge Type"
-              className="mt-2 h-12 w-full rounded-xl border border-line bg-input px-3.5 text-sm font-semibold text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15"
+              className="mt-2 h-12 w-full rounded-xl border border-line bg-input px-3.5 text-sm font-semibold text-ink outline-none transition focus:border-brand"
             >
               <option value="percentage">Percentage of Fare (%)</option>
               <option value="fixed">Fixed Amount (PKR)</option>
@@ -472,7 +509,7 @@ export default function SurgePricingSettings() {
           </div>
 
           <div>
-            <FieldLabel info="Barish / fog / storm mein fare par kitna extra charge lage.">
+            <FieldLabel info="How much extra is charged on the fare in rain, fog or storm.">
               {weatherChargeType === "percentage"
                 ? "Extra Charge Percentage"
                 : "Extra Charge Amount (PKR)"}
@@ -493,7 +530,7 @@ export default function SurgePricingSettings() {
           </div>
 
           <div>
-            <FieldLabel info="Maximum extra charge ka cap (%) — is se zyada driver nahi le sakta.">
+            <FieldLabel info="Maximum extra charge cap (%) — the driver cannot go above this.">
               Maximum Extra Charge Cap (%)
             </FieldLabel>
             <SettingInput
@@ -509,7 +546,7 @@ export default function SurgePricingSettings() {
           </div>
 
           <div>
-            <FieldLabel info="Weather surge kahan apply hoga — city roads, motorway ya dono.">
+            <FieldLabel info="Where weather surge applies — city roads, motorway or both.">
               Apply On
             </FieldLabel>
             <div className="mt-2.5 flex flex-wrap gap-2">
@@ -551,6 +588,7 @@ export default function SurgePricingSettings() {
           </div>
         </div>
       </Card>
+      </div>
 
       <section className="mt-5 rounded-2xl border border-brand/20 bg-brand-soft/40 p-4 sm:p-6">
         <h3 className="flex items-center gap-2 text-[16px] font-bold text-brand">
@@ -743,6 +781,6 @@ export default function SurgePricingSettings() {
       </section>
 
       <SaveBar onSave={onSave} label={saved ? "Saved" : "Save Settings"} />
-    </div>
+    </SettingsShell>
   );
 }

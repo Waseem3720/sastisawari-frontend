@@ -57,7 +57,7 @@ export default function MapSettings() {
         googleKey: "",
         googleServerKey: "",
       }));
-      showToast("Map settings saved securely");
+      showToast("Map settings saved");
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -90,7 +90,7 @@ export default function MapSettings() {
   return (
     <SettingsShell
       title="Map Settings"
-      description="Select one active map provider (Mapbox by default, or Google Map). Client SDK tokens are safely served to apps while Google Server keys stay strictly on the backend."
+      description="Choose the map provider and the default map location."
       action={
         <button
           type="button"
@@ -131,7 +131,7 @@ export default function MapSettings() {
             value={activeProvider}
             options={mapTypes}
             onChange={update("mapType")}
-            variant="filled"
+            variant="soft"
             className="mt-2"
           />
         </div>
@@ -155,7 +155,7 @@ export default function MapSettings() {
         ) : (
           <div className="space-y-5">
             <div>
-              <FieldLabel info="Client-side key (restricted by app package / HTTP referrer) delivered safely to apps via /api/v1/content/map-config.">
+              <FieldLabel info="Key used by the apps to show maps.">
                 Google Maps Client SDK Key
               </FieldLabel>
               <SettingInput
@@ -173,7 +173,7 @@ export default function MapSettings() {
             </div>
 
             <div>
-              <FieldLabel info="Server key used exclusively by Location Service for Geocoding & Directions. Never sent to browsers or mobile apps.">
+              <FieldLabel info="Key used for geocoding and directions.">
                 Google Maps Server Key (Geocoding / Directions)
               </FieldLabel>
               <SettingInput

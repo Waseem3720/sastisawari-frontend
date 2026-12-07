@@ -9,7 +9,7 @@ import { showToast } from "../store/toastStore.js";
 import { onboardingTypeOptions } from "../config/options.js";
 
 const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
+  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
 
 function StatusToggle({ checked, label, onChange }) {
   return (
@@ -128,7 +128,7 @@ function OnboardingModal({ item, onClose, onSave }) {
                 onChange={setField("description")}
                 placeholder="Enter Description"
                 rows={3}
-                className="mt-1.5 w-full resize-none rounded-xl border border-line bg-input px-4 py-3 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted"
+                className="mt-1.5 w-full resize-none rounded-xl border border-line bg-input px-4 py-3 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted"
               />
             </label>
 

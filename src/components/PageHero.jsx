@@ -7,8 +7,9 @@ import HeroArtwork from "./HeroArtwork.jsx";
  */
 export default function PageHero({ title, crumb, icon: Icon, carHeight }) {
   const words = String(title).split(" ");
-  const last = words.length > 1 ? words.pop() : "";
-  const head = words.join(" ");
+  const hasHead = words.length > 1;
+  const last = hasHead ? words.pop() : String(title);
+  const head = hasHead ? words.join(" ") : "";
 
   return (
     <section className="relative min-h-[134px] overflow-hidden rounded-[24px] bg-gradient-to-r from-brand-soft via-brand-soft to-surface px-5 py-5 sm:min-h-[158px] sm:px-7 sm:py-6">
@@ -24,7 +25,7 @@ export default function PageHero({ title, crumb, icon: Icon, carHeight }) {
         <div className="min-w-0">
           <h1 className="text-[24px] font-extrabold leading-tight tracking-tight text-ink sm:text-[30px]">
             {head && `${head} `}
-            <span className="text-brand">{last || title}</span>
+            <span className="text-brand">{last}</span>
           </h1>
 
           <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] font-medium">

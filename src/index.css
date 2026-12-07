@@ -221,9 +221,20 @@ body {
   background: color-mix(in oklab, var(--color-brand) 22%, transparent);
 }
 
-:focus-visible {
+/* focus ring sirf buttons / links par — inputs ka apna border focus hota hai,
+   warna field par do borders (border + outline) nazar aate hain */
+:focus-visible:not(input):not(textarea):not(select):not([contenteditable="true"]) {
   outline: 2px solid color-mix(in oklab, var(--color-brand) 45%, transparent);
   outline-offset: 2px;
+}
+
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible {
+  outline: none;
 }
 
 /* dabane par halka sa press feedback */

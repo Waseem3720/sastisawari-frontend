@@ -7,7 +7,7 @@ import { BadgePercent, Pencil, Plus, Trash2, Upload, X, ImageIcon } from "lucide
 import { showToast } from "../store/toastStore.js";
 
 const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
+  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
 
 function BannerThumb({ image, className = "" }) {
   if (image) {
@@ -143,7 +143,7 @@ function BannerModal({ banner, onClose, onSave }) {
                 onChange={setField("description")}
                 placeholder="Enter Description"
                 rows={3}
-                className="mt-1.5 w-full resize-none rounded-xl border border-line bg-input px-4 py-3 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted"
+                className="mt-1.5 w-full resize-none rounded-xl border border-line bg-input px-4 py-3 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted"
               />
             </label>
 

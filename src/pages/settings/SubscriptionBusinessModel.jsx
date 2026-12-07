@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { CircleCheck } from "lucide-react";
+import { Ban, CircleCheck, Crown, Info, TicketCheck } from "lucide-react";
 import Dropdown from "../../components/Dropdown.jsx";
 import {
   FieldLabel,
   RadioGroup,
   SaveBar,
-  Section,
+  SettingsCard,
   SettingInput,
   SettingsShell,
   useSettingsStore,
@@ -71,24 +71,34 @@ export default function SubscriptionBusinessModel() {
   };
 
   return (
-    <SettingsShell title="Subscription Business Model">
-      <div className="rounded-2xl bg-input p-4 sm:p-5">
-        <p className="text-[15px] font-bold text-ink">Subscription-only business model</p>
-        <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-          Per-ride admin commission is disabled. Drivers earn through subscription plans only —
-          configure plans under Subscription Plans.
-        </p>
+    <SettingsShell plain title="Subscription Business Model">
+      <div className="mb-4 flex items-start gap-3.5 rounded-2xl border border-brand/20 bg-brand-soft/60 p-4 sm:p-5">
+        <span className="grid size-10 flex-none place-items-center rounded-full bg-brand text-white shadow-[0_10px_20px_-14px_rgba(212,13,22,0.9)]">
+          <Info size={18} strokeWidth={2.2} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[15px] font-bold text-brand">Subscription-only Business Model</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+            Per-ride admin commission is disabled. Drivers earn through subscription plans only —
+            configure plans under Subscription Plans.
+          </p>
+        </div>
       </div>
 
-      <Section title="Ride Cancellation Charge">
-        <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+      <SettingsCard
+        icon={Ban}
+        title="Ride Cancellation Charge"
+        description="Set the cancellation charge type and amount for rides."
+      >
+        <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <FieldLabel>Cancellation Charge Type</FieldLabel>
             <Dropdown
               value={values.chargeType}
               options={chargeTypes}
               onChange={update("chargeType")}
-              variant="filled"
+              variant="soft"
               className="mt-2"
             />
           </div>
@@ -113,9 +123,9 @@ export default function SubscriptionBusinessModel() {
             />
           </div>
         </div>
-      </Section>
+      </SettingsCard>
 
-      <Section title="Booking Detail">
+      <SettingsCard icon={TicketCheck} title="Booking Detail">
         <div>
           <FieldLabel>OTP</FieldLabel>
           <div className="mt-2">
@@ -128,19 +138,20 @@ export default function SubscriptionBusinessModel() {
             />
           </div>
         </div>
-      </Section>
+      </SettingsCard>
 
-      <Section title="Subscription Plan">
+      <SettingsCard icon={Crown} title="Subscription Plan" className="lg:col-span-2">
         <p className="max-w-3xl text-[13px] leading-relaxed text-ink-soft">
           Drivers must purchase a subscription plan to accept rides. Manage plans under
           Subscription Plans.
         </p>
 
-        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-brand/25 bg-brand-soft/70 px-4 py-3">
+        <div className="flex items-center gap-2.5 rounded-xl border border-brand/25 bg-brand-soft/70 px-4 py-3">
           <CircleCheck size={19} className="flex-none text-brand" />
           <p className="text-[14px] font-semibold text-brand">Subscription Plan is always enabled</p>
         </div>
-      </Section>
+      </SettingsCard>
+      </div>
 
       <SaveBar onSave={handleSave} />
     </SettingsShell>

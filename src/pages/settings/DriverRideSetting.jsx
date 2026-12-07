@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Clock, MapPin } from "lucide-react";
+import { Car, Clock, FileCheck, MapPin, Timer, UserCheck } from "lucide-react";
 import Dropdown from "../../components/Dropdown.jsx";
 import {
   FieldLabel,
   RadioGroup,
   SaveBar,
-  Section,
   SettingInput,
+  SettingsCard,
   SettingsShell,
   useSettingsStore,
 } from "../../components/SettingsUI.jsx";
@@ -94,43 +94,43 @@ export default function DriverRideSetting() {
   };
 
   return (
-    <SettingsShell title="Driver & Ride Setting">
-      <Section first>
-        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+    <SettingsShell
+      plain
+      title="Driver & Ride Setting"
+      description="Driver verification, limits and ride timers."
+    >
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+        <SettingsCard icon={FileCheck} title="Document Verification">
           <div>
-            <h3 className="text-[16px] font-extrabold uppercase tracking-[0.02em] text-ink">
-              Document Verification
-            </h3>
-            <p className="mt-2 max-w-sm text-[13.5px] font-semibold text-ink">
+            <p className="text-[13.5px] font-semibold text-ink">
               Do you Want to Enable Document Verification?
             </p>
             <RadioGroup
               name="documentVerification"
               value={values.documentVerification}
               onChange={update("documentVerification")}
-              className="mt-2.5"
+              className="mt-3"
+              options={["Yes", "No"]}
             />
           </div>
+        </SettingsCard>
 
+        <SettingsCard icon={UserCheck} title="Driver Approved">
           <div>
-            <h3 className="text-[16px] font-extrabold uppercase tracking-[0.02em] text-ink">
-              Driver Approved
-            </h3>
-            <p className="mt-2 max-w-sm text-[13.5px] font-semibold text-ink">
+            <p className="text-[13.5px] font-semibold text-ink">
               Do you want to enable Driver Auto Approver?
             </p>
             <RadioGroup
               name="autoApprove"
               value={values.autoApprove}
               onChange={update("autoApprove")}
-              className="mt-2.5"
+              className="mt-3"
+              options={["Yes", "No"]}
             />
           </div>
-        </div>
-      </Section>
+        </SettingsCard>
 
-      <Section title="Driver Settings">
-        <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+        <SettingsCard icon={Car} title="Driver Settings">
           <div>
             <FieldLabel info="Distance unit used across the driver app and bookings.">
               Global Distance Type
@@ -139,7 +139,7 @@ export default function DriverRideSetting() {
               value={values.distanceType}
               options={distanceTypes}
               onChange={update("distanceType")}
-              variant="filled"
+              variant="input"
               className="mt-2"
             />
           </div>
@@ -196,61 +196,58 @@ export default function DriverRideSetting() {
               ariaLabel="Minimum Bid Below Zone %"
             />
           </div>
-        </div>
+        </SettingsCard>
 
-        <div className="mt-7">
-          <h3 className="text-[16px] font-extrabold uppercase tracking-[0.02em] text-ink">
-            Ride &amp; Offer Timing
-          </h3>
-          <div className="mt-3 grid gap-x-10 gap-y-6 sm:grid-cols-3">
-            <div>
-              <FieldLabel>Cancellation Seconds</FieldLabel>
-              <SettingInput
-                icon={Clock}
-                type="number"
-                min="0"
-                value={values.cancellationSeconds}
-                onChange={update("cancellationSeconds")}
-                ariaLabel="Seconds"
-              />
-            </div>
-            <div>
-              <FieldLabel info="Seconds before a driver's counter-offer expires.">
-                Offer Timeout (Seconds)
-              </FieldLabel>
-              <SettingInput
-                icon={Clock}
-                type="number"
-                min="1"
-                value={rideTiming.offerTimeoutSeconds}
-                onChange={(event) =>
-                  setRideTiming((current) => ({ ...current, offerTimeoutSeconds: event.target.value }))
-                }
-                placeholder="30"
-                ariaLabel="Offer Timeout (Seconds)"
-              />
-            </div>
-            <div>
-              <FieldLabel info="Seconds a ride search remains active while finding nearby drivers.">
-                Search Timer (Seconds)
-              </FieldLabel>
-              <SettingInput
-                icon={Clock}
-                type="number"
-                min="1"
-                value={rideTiming.searchTimerSeconds}
-                onChange={(event) =>
-                  setRideTiming((current) => ({ ...current, searchTimerSeconds: event.target.value }))
-                }
-                placeholder="120"
-                ariaLabel="Search Timer (Seconds)"
-              />
-            </div>
+        <SettingsCard icon={Timer} title="Ride & Offer Timing">
+          <div>
+            <FieldLabel>Cancellation Seconds</FieldLabel>
+            <SettingInput
+              icon={Clock}
+              type="number"
+              min="0"
+              value={values.cancellationSeconds}
+              onChange={update("cancellationSeconds")}
+              ariaLabel="Seconds"
+            />
           </div>
-        </div>
 
-        <SaveBar onSave={handleSave} />
-      </Section>
+          <div>
+            <FieldLabel info="Seconds before a driver's counter-offer expires.">
+              Offer Timeout (Seconds)
+            </FieldLabel>
+            <SettingInput
+              icon={Clock}
+              type="number"
+              min="1"
+              value={rideTiming.offerTimeoutSeconds}
+              onChange={(event) =>
+                setRideTiming((current) => ({ ...current, offerTimeoutSeconds: event.target.value }))
+              }
+              placeholder="30"
+              ariaLabel="Offer Timeout (Seconds)"
+            />
+          </div>
+
+          <div>
+            <FieldLabel info="Seconds a ride search remains active while finding nearby drivers.">
+              Search Timer (Seconds)
+            </FieldLabel>
+            <SettingInput
+              icon={Clock}
+              type="number"
+              min="1"
+              value={rideTiming.searchTimerSeconds}
+              onChange={(event) =>
+                setRideTiming((current) => ({ ...current, searchTimerSeconds: event.target.value }))
+              }
+              placeholder="120"
+              ariaLabel="Search Timer (Seconds)"
+            />
+          </div>
+        </SettingsCard>
+      </div>
+
+      <SaveBar onSave={handleSave} />
     </SettingsShell>
   );
 }

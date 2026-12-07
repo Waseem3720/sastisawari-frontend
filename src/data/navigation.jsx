@@ -170,7 +170,7 @@ export const navigation = [
         label: "Settings",
         icon: Settings,
         children: [
-          { label: "General Settings", path: "/settings/general" },
+          { label: "Push & Sign-In", path: "/settings/general" },
           { label: "App Settings", path: "/settings/app" },
           { label: "App Theme", path: "/settings/app-theme" },
           { label: "Subscription Business Model", path: "/settings/subscription-business" },

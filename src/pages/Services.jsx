@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useRemoteList } from "../api/collection.js";
 import { Link } from "react-router-dom";
-import { Check, Info, Pencil, Plus, X } from "lucide-react";
+import { Check, Info, Layers, Pencil, Plus, X } from "lucide-react";
+import PageHero from "../components/PageHero.jsx";
 
 /* Service -> uski booking history page */
 const serviceHistoryPath = {
@@ -14,7 +15,7 @@ const serviceHistoryPath = {
 import { showToast } from "../store/toastStore.js";
 
 const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
+  "h-12 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
 
 const numberValue = (value) => (value === null || value === undefined ? "" : String(value));
 
@@ -301,20 +302,36 @@ export default function Services() {
     );
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8">
-      <section className="animate-rise rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line/70 transition-colors duration-300 sm:p-6">
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-ink sm:text-2xl">Services</h2>
-          <p className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-brand">
-            <Link to="/" className="text-ink-soft transition hover:text-brand">
-              Dashboard
-            </Link>
-            <span className="font-medium text-ink-soft">/</span>
-            Services
-          </p>
-        </div>
+    <div className="flex flex-col gap-4 p-4 sm:p-6 lg:p-7">
+      <PageHero title="Services" icon={Layers} />
 
-        <div className="mt-6 space-y-3">
+      {services.length === 0 ? (
+        <div className="animate-rise flex flex-col items-center gap-2 px-4 py-12 text-center">
+          <p className="text-[13.5px] font-semibold text-ink-soft">
+            {listStatus.loading
+              ? "Loading services…"
+              : listStatus.error
+                ? "Services could not be loaded."
+                : "No services available"}
+          </p>
+          {listStatus.error && (
+            <>
+              <p className="max-w-lg text-[12.5px] leading-relaxed text-ink-muted">
+                {listStatus.error}
+              </p>
+              <button
+                type="button"
+                onClick={listStatus.reload}
+                className="mt-1 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-dark active:scale-95"
+              >
+                Retry
+              </button>
+            </>
+          )}
+        </div>
+      ) : (
+      <section className="animate-rise rounded-[20px] bg-surface p-4 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 transition-colors duration-300 sm:p-5">
+        <div className="space-y-3">
           {services.map((service) => (
             <div
               key={service.id}
@@ -374,6 +391,7 @@ export default function Services() {
           ))}
         </div>
       </section>
+      )}
 
       {editingService && (
         <ServiceSettingsModal

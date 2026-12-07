@@ -34,11 +34,32 @@ export function topUpDriverWallet(id, amount) {
   return driverAction(id, "POST", "/wallet/topup", { amount: value });
 }
 
+/** Vehicle row ko driver.vehicle shape mein badalta hai (detail response ke joined fields). */
+export function mapVehicleRow(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    brand: row.brand_name ?? row.brand ?? "—",
+    model: row.model_name ?? row.model ?? "—",
+    type: row.vehicle_type_title ?? row.type ?? "—",
+    typeCode: row.vehicle_type_code ?? row.typeCode ?? "",
+    plate: row.license_plate ?? row.plate ?? "—",
+  };
+}
+
+/**
+ * PUT /admin/drivers/:id/vehicle ka jawab `driver_vehicles` ki row hoti hai — us row ka
+ * `id` driver ka id nahi, is liye use drivers list mein driver.id par overwrite nahi karna.
+ */
 export async function updateDriverVehicle(id, vehicle) {
   try {
-    const response = await api.put(`/admin/drivers/${id}/vehicle`, vehicle);
-    showToast("Driver vehicle updated");
-    return { ok: true, vehicle: response };
+    const saved = await api.put(`/admin/drivers/${id}/vehicle`, vehicle);
+    const current = col.get().find((driver) => driver.id === id);
+    if (saved && current) {
+      col.applyServer(id, { vehicle: { ...(current.vehicle ?? {}), ...mapVehicleRow(saved) } });
+    }
+    showToast("Vehicle updated successfully");
+    return { ok: true, vehicle: saved };
   } catch (error) {
     showToast(error.message, "error");
     return { ok: false, message: error.message };

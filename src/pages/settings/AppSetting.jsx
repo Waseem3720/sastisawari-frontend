@@ -5,13 +5,16 @@ import {
   ChevronDown,
   CircleCheck,
   Clock,
+  Gift,
+  Globe,
   MapPin,
   Trophy,
+  Wallet,
 } from "lucide-react";
 import {
+  CollapsibleSection,
   FieldLabel,
   SaveBar,
-  Section,
   SettingInput,
   SettingsShell,
   useSettingsStore,
@@ -79,8 +82,8 @@ function CountryPicker({ value, onChange }) {
         onClick={() => setOpen((current) => !current)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`mt-2 flex h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 text-[15px] text-ink transition-all duration-200 ${
-          open ? "border-brand ring-2 ring-brand/15" : "border-line bg-input hover:border-brand/40"
+        className={`mt-2 flex h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 text-[14.5px] text-ink transition-colors duration-200 ${
+          open ? "border-brand" : "border-line bg-input hover:border-ink-muted/40"
         }`}
       >
         <span className="flex min-w-0 items-center gap-2.5">
@@ -99,7 +102,7 @@ function CountryPicker({ value, onChange }) {
       {open && (
         <div className="absolute left-0 top-[calc(100%+8px)] z-40 w-full animate-pop overflow-hidden rounded-2xl border border-line bg-surface shadow-xl shadow-black/10">
           <div className="border-b border-line-soft p-3.5">
-            <p className="text-[15px] font-bold text-ink">Select Region</p>
+            <p className="text-[14.5px] font-bold text-ink">Select Region</p>
             <input
               type="text"
               autoFocus
@@ -124,7 +127,7 @@ function CountryPicker({ value, onChange }) {
                       setOpen(false);
                       setQuery("");
                     }}
-                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[15px] transition-colors duration-150 hover:bg-hover ${
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-[14.5px] transition-colors duration-150 hover:bg-hover ${
                       active ? "font-semibold text-brand" : "text-ink"
                     }`}
                   >
@@ -185,43 +188,108 @@ export default function AppSetting() {
           min_redeemable_points: Number(values.minRedeemable),
         }),
       ]);
-      showToast("App & financial settings saved securely");
+      showToast("App & financial settings saved");
     } catch (error) {
       showToast(error.message, "error");
     }
   };
 
+  const money = (amount) => `Rs ${Number(amount || 0).toLocaleString()}`;
+  const selectedCountry = countries.find((country) => country.name === values.country) || countries[0];
+
+  const overview = [
+    {
+      label: "Region",
+      value: (
+        <span className="flex items-center gap-2">
+          <span className="text-lg leading-none">{selectedCountry.flag}</span>
+          <span className="truncate">{values.country || selectedCountry.name}</span>
+        </span>
+      ),
+      hint: selectedCountry.code,
+    },
+    {
+      label: "Min Deposit / Withdrawal",
+      value: money(values.minDeposit),
+      hint: `Withdrawal ${money(values.minWithdrawal)}`,
+    },
+    {
+      label: "Loyalty",
+      value: `${values.pointPerRide || 0} pts / ride`,
+      hint: `${values.conversionRate || 0} conversion rate`,
+    },
+    {
+      label: "Night Window",
+      value:
+        values.nightStart || values.nightEnd
+          ? `${values.nightStart || "—"} – ${values.nightEnd || "—"}`
+          : "Not set",
+      hint: "Applies to night pricing",
+    },
+  ];
+
   return (
-    <SettingsShell title="App Setting">
-      <Section first title="Region & Country">
-        <div className="max-w-md">
+    <SettingsShell
+      title="App Setting"
+      description="Region, wallet, loyalty and night timing for the apps."
+    >
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {overview.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-2xl border border-line-soft bg-page/60 p-4 transition-colors duration-300"
+          >
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+              {item.label}
+            </p>
+            <p className="mt-1.5 truncate text-[16px] font-extrabold tracking-tight text-ink">
+              {item.value}
+            </p>
+            <p className="mt-0.5 truncate text-[11.5px] text-ink-muted">{item.hint}</p>
+          </div>
+        ))}
+      </div>
+
+      <CollapsibleSection
+        icon={Globe}
+        title="Region & Country"
+        summary={values.country || "Country is not selected yet"}
+        defaultOpen
+      >
+        <div className="max-w-xl">
           <FieldLabel>Country Code</FieldLabel>
           <CountryPicker value={values.country} onChange={update("country")} />
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section title="Refer & Earn">
-        <div className="max-w-md">
-          <p className="text-[13px] leading-relaxed text-ink-soft">
-            Optional flat signup credit. Passenger primary reward is one-time sum of Driver
-            Incentive levels on referred driver's first subscription recharge.
-          </p>
-          <div className="mt-4">
-            <FieldLabel>Refer Credit</FieldLabel>
-            <SettingInput
-              prefix="Rs"
-              type="number"
-              min="0"
-              value={values.referCredit}
-              onChange={update("referCredit")}
-              ariaLabel="Refer Credit"
-            />
-          </div>
+      <CollapsibleSection
+        icon={Gift}
+        title="Refer & Earn"
+        summary={`Signup credit ${money(values.referCredit)}`}
+      >
+        <p className="max-w-2xl text-[12.5px] leading-relaxed text-ink-soft">
+          Optional flat signup credit. Passenger primary reward is one-time sum of Driver Incentive
+          levels on referred driver's first subscription recharge.
+        </p>
+        <div className="mt-4 max-w-md">
+          <FieldLabel>Refer Credit</FieldLabel>
+          <SettingInput
+            prefix="Rs"
+            type="number"
+            min="0"
+            value={values.referCredit}
+            onChange={update("referCredit")}
+            ariaLabel="Refer Credit"
+          />
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section title="Wallet Settings">
-        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+      <CollapsibleSection
+        icon={Wallet}
+        title="Wallet Settings"
+        summary={`Deposit ${money(values.minDeposit)} · Withdrawal ${money(values.minWithdrawal)}`}
+      >
+        <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <FieldLabel>Minimum wallet amount to deposit</FieldLabel>
             <SettingInput
@@ -245,16 +313,19 @@ export default function AppSetting() {
             />
           </div>
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section title="Loyalty Program">
-        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+      <CollapsibleSection
+        icon={Trophy}
+        title="Loyalty Program"
+        summary={`${values.pointPerRide || 0} points per ride · ${values.conversionRate || 0} conversion rate`}
+      >
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           <div>
             <FieldLabel info="Points the customer earns after every completed ride.">
               Point Per Ride
             </FieldLabel>
             <SettingInput
-              icon={Trophy}
               type="number"
               min="0"
               value={values.pointPerRide}
@@ -289,10 +360,14 @@ export default function AppSetting() {
             />
           </div>
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section title="City To City Settings">
-        <p className="max-w-3xl text-[13px] leading-relaxed text-ink-soft">
+      <CollapsibleSection
+        icon={MapPin}
+        title="City To City Settings"
+        summary={`Radius ${values.cityRadius || 0} km around the pickup city`}
+      >
+        <p className="max-w-2xl text-[12.5px] leading-relaxed text-ink-soft">
           City to City: customers pick Pickup City, Destination City, date &amp; time (no vehicle
           type). Requests are shown to all drivers within this radius of the pickup city — any
           vehicle can accept. Driver vehicle details appear to the customer after bid/accept.
@@ -310,10 +385,18 @@ export default function AppSetting() {
             ariaLabel="City to City Radius (km)"
           />
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section title="Night Timing">
-        <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+      <CollapsibleSection
+        icon={Clock}
+        title="Night Timing"
+        summary={
+          values.nightStart || values.nightEnd
+            ? `${values.nightStart || "—"} to ${values.nightEnd || "—"}`
+            : "Night start and end time are not set"
+        }
+      >
+        <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <FieldLabel>Start Time</FieldLabel>
             <SettingInput
@@ -333,7 +416,7 @@ export default function AppSetting() {
             />
           </div>
         </div>
-      </Section>
+      </CollapsibleSection>
 
       <SaveBar onSave={handleSave} />
     </SettingsShell>

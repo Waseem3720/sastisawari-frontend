@@ -40,7 +40,7 @@ export default function SmtpSettings() {
     try {
       const saved = await api.put(`/admin/settings/${encodeURIComponent(STORAGE_KEY)}`, values);
       setValues((current) => ({ ...current, ...(saved || {}), password: "" }));
-      showToast("SMTP settings saved securely");
+      showToast("SMTP settings saved");
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -78,7 +78,7 @@ export default function SmtpSettings() {
   return (
     <SettingsShell
       title="SMTP Settings"
-      description="Transactional email server configuration. Password is encrypted at rest and never returned in GET responses."
+      description="Email server used to send transactional emails."
       action={
         <button
           type="button"
@@ -152,7 +152,7 @@ export default function SmtpSettings() {
             value={values.encryption || "TLS"}
             options={encryptions}
             onChange={update("encryption")}
-            variant="filled"
+            variant="soft"
             className="mt-2"
           />
         </div>
@@ -164,7 +164,7 @@ export default function SmtpSettings() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         title="Send Test Email"
-        description="Tests SMTP connectivity using the entered form fields (or stored encrypted password if password field is left blank)."
+        description="Sends a test email using the values above."
         icon={Send}
         footer={
           <>

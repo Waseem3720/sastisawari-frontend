@@ -53,7 +53,7 @@ export default function HelpReasonSettings() {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1180px]"
+     
       title="Help & Support Reason"
       action={
         <button
@@ -207,7 +207,7 @@ export default function HelpReasonSettings() {
                 }
                 aria-label="Description"
                 rows={4}
-                className="mt-2 w-full resize-none rounded-xl border border-line bg-input px-3.5 py-3 text-sm leading-relaxed text-ink outline-none transition-all duration-200 focus:border-brand focus:ring-2 focus:ring-brand/15"
+                className="mt-2 w-full resize-none rounded-xl border border-line bg-input px-3.5 py-3 text-sm leading-relaxed text-ink outline-none transition-all duration-200 focus:border-brand"
               />
             </div>
 
@@ -218,7 +218,7 @@ export default function HelpReasonSettings() {
                   value={draft.type}
                   options={["Customer", "Driver"]}
                   onChange={(value) => setDraft((current) => ({ ...current, type: value }))}
-                  variant="filled"
+                  variant="soft"
                   className="mt-2"
                 />
               </div>

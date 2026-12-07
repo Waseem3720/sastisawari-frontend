@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useRemoteList } from "../api/collection.js";
 import { confirmDelete } from "../store/confirmStore.js";
-import { Pencil, Plus, Trash2, X, Car } from "lucide-react";
+import { Car, Pencil, Plus, Trash2, X } from "lucide-react";
 import Dropdown from "../components/Dropdown.jsx";
 import Pagination from "../components/Pagination.jsx";
 import PageHero from "../components/PageHero.jsx";
@@ -9,7 +9,10 @@ import { showToast } from "../store/toastStore.js";
 import { perPageOptions } from "../config/options.js";
 
 const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
+  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
+
+const typeLabel = (type) =>
+  type?.code ? `${type.title} (${type.code})` : String(type?.title ?? "");
 
 function StatusToggle({ checked, label, onChange }) {
   return (
@@ -32,7 +35,7 @@ function StatusToggle({ checked, label, onChange }) {
   );
 }
 
-function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
+function ModelModal({ model, models, brands, types, onClose, onSave }) {
   const isEdit = Boolean(model);
 
   const [form, setForm] = useState({
@@ -44,34 +47,24 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
   });
   const [error, setError] = useState("");
 
+  const brandNames = brands.map((brand) => brand.name);
+  const typeLabels = types.map(typeLabel);
+
   const selectedBrandName =
-    brands.find((b) => b.id === form.brand_id)?.name ?? "";
-  const selectedTypeTitle =
-    vehicleTypes.find((t) => t.id === form.vehicle_type_id)?.title ?? "";
+    brands.find((brand) => brand.id === form.brand_id)?.name ?? "";
+  const selectedTypeLabel =
+    typeLabel(types.find((type) => type.id === form.vehicle_type_id)) || "";
 
   const submit = (event) => {
     event.preventDefault();
     setError("");
 
     const name = form.name.trim();
-    const cc = form.engine_capacity_cc === "" ? null : Number(form.engine_capacity_cc);
+    if (!name) return setError("Model name is required.");
+    if (name.length > 50) return setError("Model name cannot be longer than 50 characters.");
+    if (!form.brand_id) return setError("Please select a brand.");
+    if (!form.vehicle_type_id) return setError("Please select a vehicle type.");
 
-    if (!name) {
-      setError("Model name is required.");
-      return;
-    }
-    if (!form.brand_id) {
-      setError("Please select a brand.");
-      return;
-    }
-    if (!form.vehicle_type_id) {
-      setError("Please select a vehicle type.");
-      return;
-    }
-    if (cc !== null && (!Number.isInteger(cc) || cc <= 0)) {
-      setError("Engine capacity must be a positive whole number.");
-      return;
-    }
     if (
       models.some(
         (item) =>
@@ -80,15 +73,22 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
           String(item.name || "").toLowerCase() === name.toLowerCase()
       )
     ) {
-      setError("This model already exists for the selected brand.");
-      return;
+      return setError("This model already exists for the selected brand.");
+    }
+
+    let engine = null;
+    if (String(form.engine_capacity_cc).trim() !== "") {
+      engine = Number(form.engine_capacity_cc);
+      if (!Number.isInteger(engine) || engine <= 0) {
+        return setError("Engine capacity must be a whole number greater than 0.");
+      }
     }
 
     onSave({
       name,
       brand_id: form.brand_id,
       vehicle_type_id: form.vehicle_type_id,
-      engine_capacity_cc: cc,
+      engine_capacity_cc: engine,
       is_active: Boolean(form.is_active),
     });
     showToast(isEdit ? "Model updated successfully" : "Model added successfully");
@@ -102,7 +102,9 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
         className="w-full max-w-[640px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-line bg-input px-6 py-4">
-          <h3 className="text-lg font-bold text-ink">Vehicle Model</h3>
+          <h3 className="text-lg font-bold text-ink">
+            {isEdit ? "Edit Vehicle Model" : "Add Vehicle Model"}
+          </h3>
           <button
             type="button"
             onClick={onClose}
@@ -124,8 +126,23 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
                 onChange={(event) =>
                   setForm((current) => ({ ...current, name: event.target.value }))
                 }
-                placeholder="e.g. Alto, Corolla, CD70"
+                placeholder="e.g. Corolla"
                 autoFocus
+                className={`mt-1.5 ${inputClass}`}
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Engine Capacity (cc)</span>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={form.engine_capacity_cc}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, engine_capacity_cc: event.target.value }))
+                }
+                placeholder="Optional"
                 className={`mt-1.5 ${inputClass}`}
               />
             </label>
@@ -134,15 +151,17 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
               <span className="text-[13px] font-semibold text-ink">Brand *</span>
               <Dropdown
                 value={selectedBrandName}
-                options={brands.map((brand) => brand.name)}
-                onChange={(name) => {
-                  const found = brands.find((b) => b.name === name);
-                  setForm((current) => ({ ...current, brand_id: found?.id ?? "" }));
-                }}
+                options={brandNames}
+                onChange={(name) =>
+                  setForm((current) => ({
+                    ...current,
+                    brand_id: brands.find((brand) => brand.name === name)?.id ?? "",
+                  }))
+                }
                 placeholder="Select Brand"
+                variant="input"
                 searchable
                 searchPlaceholder="Search brand"
-                variant="input"
                 className="mt-1.5"
               />
             </div>
@@ -150,39 +169,29 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
             <div>
               <span className="text-[13px] font-semibold text-ink">Vehicle Type *</span>
               <Dropdown
-                value={selectedTypeTitle}
-                options={vehicleTypes.map((t) => t.title)}
-                onChange={(title) => {
-                  const found = vehicleTypes.find((t) => t.title === title);
-                  setForm((current) => ({ ...current, vehicle_type_id: found?.id ?? "" }));
-                }}
+                value={selectedTypeLabel}
+                options={typeLabels}
+                onChange={(label) =>
+                  setForm((current) => ({
+                    ...current,
+                    vehicle_type_id:
+                      types.find((type) => typeLabel(type) === label)?.id ?? "",
+                  }))
+                }
                 placeholder="Select Vehicle Type"
                 variant="input"
+                searchable
+                searchPlaceholder="Search vehicle type"
                 className="mt-1.5"
               />
             </div>
-
-            <label className="block">
-              <span className="text-[13px] font-semibold text-ink">Engine Capacity (cc)</span>
-              <input
-                type="number"
-                min="1"
-                step="1"
-                value={form.engine_capacity_cc ?? ""}
-                onChange={(event) =>
-                  setForm((current) => ({ ...current, engine_capacity_cc: event.target.value }))
-                }
-                placeholder="Optional (e.g. 660)"
-                className={`mt-1.5 ${inputClass}`}
-              />
-            </label>
           </div>
 
           <div className="mt-4">
             <span className="block text-[13px] font-semibold text-ink">Status</span>
-            <div className="mt-1.5 flex h-12 items-center">
+            <div className="mt-1.5 h-12">
               <StatusToggle
-                checked={Boolean(form.is_active)}
+                checked={form.is_active}
                 label="Model status"
                 onChange={() =>
                   setForm((current) => ({ ...current, is_active: !current.is_active }))
@@ -221,29 +230,25 @@ function ModelModal({ model, models, brands, vehicleTypes, onClose, onSave }) {
 export default function VehicleModel() {
   const [models, setModels] = useRemoteList("/admin/vehicles/models");
   const [brands] = useRemoteList("/admin/vehicles/brands");
-  const [vehicleTypes] = useRemoteList("/admin/vehicles/types");
-  const [brandFilter, setBrandFilter] = useState("All Brands");
+  const [types] = useRemoteList("/admin/vehicles/types");
+  const [brandFilterId, setBrandFilterId] = useState("");
   const [perPage, setPerPage] = useState(10);
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null);
 
-  const brandById = useMemo(
-    () => new Map(brands.map((brand) => [brand.id, brand.name])),
-    [brands]
-  );
-  const typeById = useMemo(
-    () => new Map(vehicleTypes.map((vt) => [vt.id, vt.title])),
-    [vehicleTypes]
-  );
+  const brandName = (id) => brands.find((brand) => brand.id === id)?.name ?? "—";
+  const typeName = (id) => {
+    const type = types.find((item) => item.id === id);
+    return type ? typeLabel(type) : "—";
+  };
 
+  const brandFilterLabel = brandFilterId ? brandName(brandFilterId) : "All Brands";
   const brandOptions = ["All Brands", ...brands.map((brand) => brand.name)];
 
   const filtered = useMemo(() => {
-    if (brandFilter === "All Brands") return models;
-    const selectedBrand = brands.find((b) => b.name === brandFilter);
-    if (!selectedBrand) return [];
-    return models.filter((model) => model.brand_id === selectedBrand.id);
-  }, [models, brands, brandFilter]);
+    if (!brandFilterId) return models;
+    return models.filter((model) => model.brand_id === brandFilterId);
+  }, [models, brandFilterId]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
   const currentPage = Math.min(page, totalPages);
@@ -263,6 +268,13 @@ export default function VehicleModel() {
       return [{ ...values, id: `vm-${Date.now().toString(36)}` }, ...current];
     });
 
+  const toggleActive = (model) =>
+    setModels((current) =>
+      current.map((item) =>
+        item.id === model.id ? { ...item, is_active: !item.is_active } : item
+      )
+    );
+
   const removeModel = (id) => {
     setModels((current) => current.filter((item) => item.id !== id));
     showToast("Model deleted", "error");
@@ -276,15 +288,16 @@ export default function VehicleModel() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
             <Dropdown
-              value={brandFilter}
+              value={brandFilterLabel}
               options={brandOptions}
-              onChange={(value) => {
-                setBrandFilter(value);
+              onChange={(label) => {
+                const brand = brands.find((item) => item.name === label);
+                setBrandFilterId(brand ? brand.id : "");
                 setPage(1);
               }}
               searchable
               searchPlaceholder="Search brand"
-              className="w-[160px]"
+              className="w-[170px]"
             />
 
             <Dropdown
@@ -309,17 +322,19 @@ export default function VehicleModel() {
         </div>
 
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[820px] border-separate border-spacing-0 text-sm">
+          <table className="w-full min-w-[900px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                {["Brand Name", "Vehicle Type", "Vehicle Model", "Engine (cc)", "Status", "Actions"].map((label) => (
-                  <th
-                    key={label}
-                    className="whitespace-nowrap bg-table-head px-4 py-3 text-left font-semibold text-ink first:rounded-l-[10px] last:rounded-r-[10px]"
-                  >
-                    {label}
-                  </th>
-                ))}
+                {["Brand Name", "Vehicle Model", "Vehicle Type", "Engine (cc)", "Status", "Actions"].map(
+                  (label) => (
+                    <th
+                      key={label}
+                      className="whitespace-nowrap bg-table-head px-4 py-3 text-left font-semibold text-ink first:rounded-l-[10px] last:rounded-r-[10px]"
+                    >
+                      {label}
+                    </th>
+                  )
+                )}
               </tr>
             </thead>
 
@@ -327,23 +342,25 @@ export default function VehicleModel() {
               {visibleRows.map((model) => (
                 <tr key={model.id} className="transition hover:bg-hover">
                   <td className="border-b border-line-soft px-4 py-3 font-medium text-ink">
-                    {brandById.get(model.brand_id) || "—"}
-                  </td>
-                  <td className="border-b border-line-soft px-4 py-3 text-ink-soft">
-                    {typeById.get(model.vehicle_type_id) || "—"}
+                    {brandName(model.brand_id)}
                   </td>
                   <td className="border-b border-line-soft px-4 py-3 text-ink">{model.name}</td>
                   <td className="border-b border-line-soft px-4 py-3 text-ink-soft">
-                    {model.engine_capacity_cc ? `${model.engine_capacity_cc} cc` : "—"}
+                    {typeName(model.vehicle_type_id)}
+                  </td>
+                  <td className="border-b border-line-soft px-4 py-3 text-ink">
+                    {model.engine_capacity_cc ?? "—"}
                   </td>
                   <td className="border-b border-line-soft px-4 py-3">
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(model)}
                       className={`text-[13px] font-semibold ${
                         model.is_active ? "text-green-text" : "text-red-text"
                       }`}
                     >
                       {model.is_active ? "Enable" : "Disable"}
-                    </span>
+                    </button>
                   </td>
                   <td className="border-b border-line-soft px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -357,7 +374,9 @@ export default function VehicleModel() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => confirmDelete(() => removeModel(model.id), "Delete this vehicle model?")}
+                        onClick={() =>
+                          confirmDelete(() => removeModel(model.id), "Delete this vehicle model?")
+                        }
                         aria-label={`Delete ${model.name} model`}
                         className="grid size-9 place-items-center rounded-xl text-brand transition hover:bg-brand-soft active:scale-95"
                       >
@@ -371,7 +390,7 @@ export default function VehicleModel() {
               {visibleRows.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-14 text-center text-sm text-ink-muted">
-                    No models found for this brand.
+                    No models found. Use “Add Model” to create one.
                   </td>
                 </tr>
               )}
@@ -387,7 +406,7 @@ export default function VehicleModel() {
           model={modal.model}
           models={models}
           brands={brands}
-          vehicleTypes={vehicleTypes}
+          types={types}
           onClose={() => setModal(null)}
           onSave={saveModel}
         />

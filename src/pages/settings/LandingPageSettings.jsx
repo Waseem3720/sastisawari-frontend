@@ -67,7 +67,7 @@ function TextArea({ value, onChange, ariaLabel }) {
       onChange={onChange}
       aria-label={ariaLabel}
       rows={2}
-      className="mt-2 w-full resize-none rounded-xl border border-line bg-input px-3.5 py-3 text-sm text-ink outline-none transition-all duration-200 focus:border-brand focus:ring-2 focus:ring-brand/15"
+      className="mt-2 w-full resize-none rounded-xl border border-line bg-input px-3.5 py-3 text-sm text-ink outline-none transition-all duration-200 focus:border-brand"
     />
   );
 }
@@ -213,7 +213,7 @@ export default function LandingPageSettings() {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1080px]"
+     
       title="Landing Page"
       description="Manage every section of your public website."
     >
@@ -400,7 +400,7 @@ export default function LandingPageSettings() {
                           value={service.icon}
                           options={iconOptions}
                           onChange={updateService(service.id, "icon")}
-                          variant="filled"
+                          variant="soft"
                           className="mt-1.5"
                         />
                       </div>

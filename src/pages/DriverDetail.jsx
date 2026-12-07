@@ -29,8 +29,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { api } from "../api/client.js";
 import { useDriversStore } from "../store/driverStore";
+import { api } from "../api/client.js";
 import EmptyPage from "./EmptyPage.jsx";
 import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
 import { formatRs } from "../utils/format.js";
@@ -175,18 +175,44 @@ function AmountModal({ title, label, placeholder, submitLabel, onClose, onSubmit
 
 function VehicleModal({ vehicle, onClose, onSave }) {
   const [form, setForm] = useState({
-    license_plate: vehicle.license_plate === "—" ? "" : vehicle.license_plate,
-    color: vehicle.color === "—" ? "" : vehicle.color,
-    model_year: vehicle.model_year === "—" ? "" : String(vehicle.model_year),
+    license_plate: vehicle.plate ?? "",
+    color: vehicle.color ?? "",
+    model_year: vehicle.year ?? "",
   });
+  const [error, setError] = useState("");
+
+  const readOnly = [
+    { label: "Brand", value: vehicle.brand },
+    { label: "Model", value: vehicle.model },
+    { label: "Vehicle Type", value: vehicle.type },
+  ];
+
+  const fields = [
+    { key: "license_plate", label: "Plate Number", placeholder: "e.g. ABC-1234" },
+    { key: "color", label: "Color", placeholder: "e.g. White" },
+    { key: "model_year", label: "Model Year", placeholder: "e.g. 2021" },
+  ];
 
   const submit = (event) => {
     event.preventDefault();
-    onSave({
-      license_plate: form.license_plate.trim().toUpperCase(),
-      color: form.color.trim(),
-      model_year: form.model_year ? Number(form.model_year) : null,
-    });
+    setError("");
+
+    const plate = form.license_plate.trim();
+    if (!plate) return setError("Plate number is required.");
+    if (plate.length > 20) return setError("Plate number cannot be longer than 20 characters.");
+
+    let year = null;
+    if (String(form.model_year).trim() !== "") {
+      year = Number(form.model_year);
+      if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+        return setError("Model year must be a year between 1900 and 2100.");
+      }
+    }
+
+    const color = form.color.trim();
+    if (color.length > 30) return setError("Color cannot be longer than 30 characters.");
+
+    onSave({ license_plate: plate, color: color || null, model_year: year });
     onClose();
   };
 
@@ -208,58 +234,38 @@ function VehicleModal({ vehicle, onClose, onSave }) {
           </button>
         </div>
 
-        <div className="px-6 py-6">
-          <div className="mb-4 grid gap-3 rounded-xl bg-input p-3.5 text-xs sm:grid-cols-3">
-            <div>
-              <span className="block text-ink-muted">Brand</span>
-              <span className="font-semibold text-ink">{vehicle.brand}</span>
-            </div>
-            <div>
-              <span className="block text-ink-muted">Model</span>
-              <span className="font-semibold text-ink">{vehicle.model}</span>
-            </div>
-            <div>
-              <span className="block text-ink-muted">Vehicle Type</span>
-              <span className="font-semibold text-ink">{vehicle.type}</span>
-            </div>
-          </div>
+        <div className="grid gap-4 px-6 py-6 sm:grid-cols-2">
+          {readOnly.map((field) => (
+            <label key={field.label} className="block">
+              <span className="text-[13px] font-semibold text-ink">{field.label}</span>
+              <input
+                type="text"
+                value={field.value || "—"}
+                readOnly
+                disabled
+                className="mt-1.5 h-12 w-full cursor-not-allowed rounded-xl border border-line bg-input px-4 text-sm text-ink-muted outline-none"
+              />
+            </label>
+          ))}
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-[13px] font-semibold text-ink">Plate Number</span>
+          {fields.map((field) => (
+            <label key={field.key} className="block">
+              <span className="text-[13px] font-semibold text-ink">{field.label}</span>
               <input
                 type="text"
-                maxLength={20}
-                value={form.license_plate}
-                onChange={(event) => setForm({ ...form, license_plate: event.target.value })}
-                placeholder="e.g. LEA-2024"
+                value={form[field.key]}
+                placeholder={field.placeholder}
+                onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
                 className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
               />
             </label>
-            <label className="block">
-              <span className="text-[13px] font-semibold text-ink">Color</span>
-              <input
-                type="text"
-                maxLength={30}
-                value={form.color}
-                onChange={(event) => setForm({ ...form, color: event.target.value })}
-                placeholder="e.g. White"
-                className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
-              />
-            </label>
-            <label className="block">
-              <span className="text-[13px] font-semibold text-ink">Model Year</span>
-              <input
-                type="number"
-                min="1980"
-                max="2099"
-                value={form.model_year}
-                onChange={(event) => setForm({ ...form, model_year: event.target.value })}
-                placeholder="e.g. 2022"
-                className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
-              />
-            </label>
-          </div>
+          ))}
+
+          {error && (
+            <p className="rounded-xl bg-red-bg px-4 py-2.5 text-[13px] font-semibold text-red-text sm:col-span-2">
+              {error}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
@@ -322,16 +328,29 @@ export default function DriverDetail() {
   const [activeTab, setActiveTab] = useState("details");
   const [bookingTab, setBookingTab] = useState("cab");
   const [modal, setModal] = useState(null);
-  const [detailVehicles, setDetailVehicles] = useState([]);
+  const [vehicleRow, setVehicleRow] = useState(null);
+  const [vehicleLoading, setVehicleLoading] = useState(true);
 
+  /* GET /admin/drivers/:id — list response mein vehicle khaali hota hai, is liye detail se hydrate. */
   useEffect(() => {
     let alive = true;
+    setVehicleLoading(true);
+
     api
       .get(`/admin/drivers/${id}`)
-      .then((res) => {
-        if (alive && Array.isArray(res?.vehicles)) setDetailVehicles(res.vehicles);
+      .then((response) => {
+        if (!alive) return;
+        const rows = Array.isArray(response?.vehicles) ? response.vehicles : [];
+        const active = rows.find((row) => row.is_active_vehicle) ?? rows[0] ?? null;
+        setVehicleRow(active);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (alive) setVehicleRow(null);
+      })
+      .finally(() => {
+        if (alive) setVehicleLoading(false);
+      });
+
     return () => {
       alive = false;
     };
@@ -410,17 +429,18 @@ export default function DriverDetail() {
   const cancelledPercent = totalRides ? (failedRides / totalRides) * 100 : 0;
 
   const activePlan = driver.subscription.status === "Active";
-  const rawVehicle = detailVehicles.find((v) => v.is_active_vehicle) || detailVehicles[0] || null;
   const vehicle = {
-    brand: rawVehicle?.brand_name || driver.vehicle?.brand || "—",
-    model: rawVehicle?.model_name || driver.vehicle?.model || "—",
-    type: rawVehicle?.vehicle_type_title || driver.vehicle?.type || "—",
-    typeCode: rawVehicle?.vehicle_type_code || "",
-    license_plate: rawVehicle?.license_plate || driver.vehicle?.plate || "—",
-    color: rawVehicle?.color || "—",
-    model_year: rawVehicle?.model_year || "—",
-    hasRecord: Boolean(rawVehicle),
+    brand: vehicleRow?.brand_name ?? "",
+    model: vehicleRow?.model_name ?? "",
+    type: vehicleRow?.vehicle_type_title ?? "",
+    typeCode: vehicleRow?.vehicle_type_code ?? "",
+    plate: vehicleRow?.license_plate ?? "",
+    color: vehicleRow?.color ?? "",
+    year: vehicleRow?.model_year ?? "",
+    hasVehicle: Boolean(vehicleRow),
   };
+  const bank = driver.bank ?? {};
+  const achievements = { badgesEarned: 0, badgesTotal: 0, ...(driver.achievements ?? {}) };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
@@ -473,11 +493,9 @@ export default function DriverDetail() {
                 />
                 {driver.online ? "Online" : "Offline"}
               </span>
-              {vehicle.license_plate && vehicle.license_plate !== "—" && (
-                <span className="flex items-center gap-1.5 rounded-full bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
-                  <Car size={12} /> {vehicle.license_plate}
-                </span>
-              )}
+              <span className="flex items-center gap-1.5 rounded-full bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
+                <Car size={12} /> {vehicle.hasVehicle ? vehicle.plate : "No vehicle"}
+              </span>
             </div>
 
             <p className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-soft">
@@ -541,7 +559,7 @@ export default function DriverDetail() {
       </section>
 
       {/* tabs */}
-      <div className="mt-6 flex gap-2 overflow-x-auto rounded-xl bg-input p-1.5">
+      <div className="mt-6 flex flex-wrap gap-2 rounded-xl bg-input p-1.5">
         {tabs.map((tab) => {
           const active = tab.id === activeTab;
           return (
@@ -923,32 +941,33 @@ export default function DriverDetail() {
       {/* bank */}
       {activeTab === "bank" && (
         <Card accent="bg-teal-text" title="Bank Account" subtitle="Payout account of this driver">
-          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl bg-gradient-to-br from-teal-text to-accent-teal p-5 text-white">
-            <span className="grid size-12 place-items-center rounded-xl bg-white/20">
+          <div className="relative mt-5 flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-ink via-brand-dark to-brand p-5 text-white shadow-lg shadow-brand/20">
+            <span className="pointer-events-none absolute -bottom-14 -right-8 size-44 rounded-full bg-white/10" />
+            <span className="relative grid size-12 flex-none place-items-center rounded-xl bg-white/20">
               <Landmark size={22} />
             </span>
-            <div>
-              <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/75">
-                {driver.bank.bankName}
+            <div className="relative min-w-0">
+              <p className="truncate text-[10.5px] font-semibold uppercase tracking-[0.12em] text-white/75">
+                {bank.bankName || "Bank not provided"}
               </p>
-              <p className="text-lg font-bold">{driver.bank.accountTitle}</p>
+              <p className="truncate text-lg font-bold">{bank.accountTitle || "—"}</p>
             </div>
-            <span className="ml-auto rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-semibold">
-              {driver.bank.verified ? "Verified" : "Not verified"}
+            <span className="relative ml-auto rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-semibold text-white">
+              {bank.verified ? "Verified" : "Not verified"}
             </span>
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <InfoBox icon={User} label="Account Title" value={driver.bank.accountTitle} />
-            <InfoBox icon={Landmark} label="Bank Name" value={driver.bank.bankName} />
-            <InfoBox icon={CreditCard} label="Account Number" value={driver.bank.accountNumber} />
-            <InfoBox icon={Receipt} label="IBAN" value={driver.bank.iban} />
-            <InfoBox icon={Package} label="Branch" value={driver.bank.branch} />
+            <InfoBox icon={User} label="Account Title" value={bank.accountTitle || "—"} />
+            <InfoBox icon={Landmark} label="Bank Name" value={bank.bankName || "—"} />
+            <InfoBox icon={CreditCard} label="Account Number" value={bank.accountNumber || "—"} />
+            <InfoBox icon={Receipt} label="IBAN" value={bank.iban || "—"} />
+            <InfoBox icon={Package} label="Branch" value={bank.branch || "—"} />
             <InfoBox
               icon={ShieldCheck}
               label="Verification"
-              value={driver.bank.verified ? "Verified" : "Pending"}
-              valueClass={driver.bank.verified ? "text-green-text" : "text-amber-text"}
+              value={bank.verified ? "Verified" : "Pending"}
+              valueClass={bank.verified ? "text-green-text" : "text-amber-text"}
             />
           </div>
         </Card>
@@ -1110,9 +1129,9 @@ export default function DriverDetail() {
         <Card
           accent="bg-teal-text"
           title="Vehicle"
-          subtitle="Active vehicle registered by this driver via the fleet catalog"
+          subtitle="Vehicle assigned to this driver — admin can correct type / make / model"
           action={
-            vehicle.hasRecord && (
+            vehicle.hasVehicle ? (
               <button
                 type="button"
                 onClick={() => setModal("vehicle")}
@@ -1120,37 +1139,56 @@ export default function DriverDetail() {
               >
                 <Pencil size={15} /> Edit vehicle
               </button>
-            )
+            ) : null
           }
         >
-          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl bg-gradient-to-br from-teal-text to-accent-teal p-5 text-white">
-            <span className="grid size-14 place-items-center rounded-xl bg-white/20">
-              <Car size={26} />
-            </span>
-            <div>
-              <p className="text-lg font-bold">
-                {vehicle.hasRecord ? `${vehicle.brand} ${vehicle.model}` : "No vehicle registered yet"}
-              </p>
-              <p className="text-[12.5px] text-white/80">
-                {vehicle.type}
-                {vehicle.typeCode ? ` (${vehicle.typeCode})` : ""}
+          {vehicleLoading && (
+            <p className="mt-5 rounded-xl bg-input px-4 py-6 text-center text-sm text-ink-muted">
+              Loading vehicle…
+            </p>
+          )}
+
+          {!vehicleLoading && !vehicle.hasVehicle && (
+            <div className="mt-5 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line px-4 py-10 text-center">
+              <Car size={26} className="text-ink-muted" />
+              <p className="text-sm text-ink-muted">
+                No vehicle is assigned to this driver yet.
               </p>
             </div>
-            {vehicle.license_plate !== "—" && (
-              <span className="ml-auto rounded-xl bg-surface px-4 py-2 text-sm font-bold tracking-wide text-ink">
-                {vehicle.license_plate}
-              </span>
-            )}
-          </div>
+          )}
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <InfoBox icon={Car} label="Brand" value={vehicle.brand} />
-            <InfoBox icon={Package} label="Model" value={vehicle.model} />
-            <InfoBox icon={Receipt} label="Plate Number" value={vehicle.license_plate} />
-            <InfoBox icon={Car} label="Vehicle Type" value={vehicle.type} />
-            <InfoBox icon={FileText} label="Color" value={vehicle.color} />
-            <InfoBox icon={Calendar} label="Model Year" value={vehicle.model_year} />
-          </div>
+          {!vehicleLoading && vehicle.hasVehicle && (
+            <>
+              <div className="relative mt-5 flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-ink via-brand-dark to-brand p-5 text-white shadow-lg shadow-brand/20">
+                <span className="pointer-events-none absolute -bottom-14 -right-8 size-44 rounded-full bg-white/10" />
+                <span className="relative grid size-14 flex-none place-items-center rounded-xl bg-white/20">
+                  <Car size={26} />
+                </span>
+                <div className="relative min-w-0">
+                  <p className="truncate text-lg font-bold">
+                    {vehicle.brand} {vehicle.model}
+                  </p>
+                  <p className="truncate text-[12.5px] text-white/80">
+                    {vehicle.type}
+                    {vehicle.typeCode ? ` · ${vehicle.typeCode}` : ""}
+                  </p>
+                </div>
+                <span className="relative ml-auto rounded-xl bg-white px-4 py-2 text-sm font-bold tracking-wide text-ink">
+                  {vehicle.plate}
+                </span>
+              </div>
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <InfoBox icon={Car} label="Brand" value={vehicle.brand || "—"} />
+                <InfoBox icon={Package} label="Model" value={vehicle.model || "—"} />
+                <InfoBox icon={Car} label="Vehicle Type" value={vehicle.type || "—"} />
+                <InfoBox icon={FileText} label="Type Code" value={vehicle.typeCode || "—"} />
+                <InfoBox icon={Receipt} label="Plate Number" value={vehicle.plate || "—"} />
+                <InfoBox icon={Package} label="Color" value={vehicle.color || "—"} />
+                <InfoBox icon={Calendar} label="Model Year" value={vehicle.year || "—"} />
+              </div>
+            </>
+          )}
         </Card>
       )}
 
@@ -1176,9 +1214,13 @@ export default function DriverDetail() {
             />
             <StatRing
               icon={Gift}
-              value={`${driver.achievements.badgesEarned}/${driver.achievements.badgesTotal}`}
+              value={`${achievements.badgesEarned}/${achievements.badgesTotal}`}
               label="Earned"
-              progress={driver.achievements.badgesEarned / driver.achievements.badgesTotal}
+              progress={
+                achievements.badgesTotal
+                  ? achievements.badgesEarned / achievements.badgesTotal
+                  : 0
+              }
               ring="stroke-green-text"
               text="text-green-text"
             />
@@ -1192,7 +1234,7 @@ export default function DriverDetail() {
             />
           </div>
 
-          {driver.achievements.badgesEarned === 0 ? (
+          {achievements.badgesEarned === 0 ? (
             <div className="mt-6 flex flex-col items-center justify-center gap-2 py-8 text-center">
               <Trophy size={26} className="text-ink-muted" />
               <p className="text-sm text-ink-muted">
@@ -1202,7 +1244,7 @@ export default function DriverDetail() {
           ) : (
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {["Rising Star", "Ride Champion", "5 Star Service", "Loyal Driver"]
-                .slice(0, driver.achievements.badgesEarned)
+                .slice(0, achievements.badgesEarned)
                 .map((badge) => (
                   <li
                     key={badge}
@@ -1237,15 +1279,12 @@ export default function DriverDetail() {
         <VehicleModal
           vehicle={vehicle}
           onClose={() => setModal(null)}
-          onSave={async (values) => {
-            const res = await updateDriverVehicle(driver.id, values);
-            if (res?.ok && res.vehicle) {
-              setDetailVehicles((prev) =>
-                prev.map((v) =>
-                  v.is_active_vehicle ? { ...v, ...res.vehicle } : v
-                )
-              );
-            }
+          onSave={(values) => {
+            updateDriverVehicle(driver.id, values).then((result) => {
+              if (result?.ok && result.vehicle) {
+                setVehicleRow((current) => ({ ...(current ?? {}), ...result.vehicle }));
+              }
+            });
           }}
         />
       )}

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { KeyRound, Phone, PlugZap } from "lucide-react";
+import { KeyRound, Phone, PhoneCall, PlugZap, ShieldAlert } from "lucide-react";
 import Dropdown from "../../components/Dropdown.jsx";
 import {
   ConnectionStatusBadge,
   FieldLabel,
   SaveBar,
-  Section,
+  SettingsCard,
   SettingInput,
   SettingsShell,
 } from "../../components/SettingsUI.jsx";
@@ -132,7 +132,7 @@ export default function SosTelephonySettings() {
         setTelephonyAuthToken("");
         setHasTelephonyToken(Boolean(telSaved.has_provider_auth_token));
       }
-      showToast("SOS & Telephony settings saved securely");
+      showToast("SOS & Telephony settings saved");
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -198,25 +198,17 @@ export default function SosTelephonySettings() {
 
   return (
     <SettingsShell
+      plain
       title="SOS & Masked Calling"
-      description="Configure Emergency SOS SMS dispatch via Twilio and Passenger-to-Captain Masked Calling Telephony. Secrets and auth tokens are encrypted at rest."
+      description="SOS SMS alerts and masked calling between passengers and captains."
     >
-      <Section
-        first
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+      <SettingsCard
+        icon={ShieldAlert}
         title="Emergency SOS Dispatch (Twilio SMS)"
-        description="Sends emergency SMS notifications to saved emergency contacts via Twilio SMS when a passenger or captain triggers SOS."
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex flex-wrap items-center gap-2 text-[14px] font-semibold text-ink">
-            <input
-              type="checkbox"
-              checked={sosCfg.isActive}
-              onChange={(e) => setSosCfg((c) => ({ ...c, isActive: e.target.checked }))}
-              className="size-4 accent-brand"
-            />
-            Enable SOS Emergency Contact Dispatch
-          </label>
-          <div className="flex flex-wrap items-center gap-3">
+        description="Sends an SMS to emergency contacts when SOS is triggered."
+        footer={
+          <>
             <ConnectionStatusBadge
               status={sosCfg.lastTestStatus}
               testedAt={sosCfg.lastTestedAt}
@@ -226,15 +218,25 @@ export default function SosTelephonySettings() {
               type="button"
               onClick={testSos}
               disabled={testingSos}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-brand px-4 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-dark active:scale-95 disabled:opacity-50"
             >
               <PlugZap size={15} />
               {testingSos ? "Testing…" : "Test SOS"}
             </button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        <label className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
+          <input
+            type="checkbox"
+            checked={sosCfg.isActive}
+            onChange={(e) => setSosCfg((c) => ({ ...c, isActive: e.target.checked }))}
+            className="size-4 accent-brand"
+          />
+          Enable SOS Emergency Contact Dispatch
+        </label>
 
-        <div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+        <div className="grid gap-x-10 gap-y-5 xl:grid-cols-2">
           <div>
             <FieldLabel info="Optional reference number stored in settings; Twilio SMS alerts are sent to each user's saved emergency contacts.">
               Emergency Phone Number
@@ -308,28 +310,14 @@ export default function SosTelephonySettings() {
             />
           </div>
         </div>
-      </Section>
+      </SettingsCard>
 
-      <Section
+      <SettingsCard
+        icon={PhoneCall}
         title="Masked Calling Telephony"
-        description="Provides privacy-protected virtual numbers so passengers and captains can call without exposing personal mobile numbers."
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <label className="flex items-center gap-2.5 text-[14px] font-semibold text-ink">
-              <input
-                type="checkbox"
-                checked={telephonyActive}
-                onChange={(e) => setTelephonyActive(e.target.checked)}
-                className="size-4 accent-brand"
-              />
-              Enable Masked Calling Telephony
-            </label>
-            <p className="mt-1 text-[11.5px] text-ink-muted">
-              Inbound carrier voice webhook: POST /api/v1/telephony/voice-webhook
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
+        description="Virtual numbers so passengers and captains can call without sharing their own."
+        footer={
+          <>
             <ConnectionStatusBadge
               status={telephonyDiag.status}
               testedAt={telephonyDiag.testedAt}
@@ -339,12 +327,24 @@ export default function SosTelephonySettings() {
               type="button"
               onClick={testTelephony}
               disabled={testingTelephony}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-brand px-4 text-xs font-semibold text-brand hover:bg-brand-soft disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm shadow-brand/25 transition hover:bg-brand-dark active:scale-95 disabled:opacity-50"
             >
               <PlugZap size={15} />
               {testingTelephony ? "Testing…" : "Test Telephony"}
             </button>
-          </div>
+          </>
+        }
+      >
+        <div>
+          <label className="flex items-center gap-2.5 text-[13.5px] font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={telephonyActive}
+              onChange={(e) => setTelephonyActive(e.target.checked)}
+              className="size-4 accent-brand"
+            />
+            Enable Masked Calling Telephony
+          </label>
         </div>
 
         <div className="mb-5">
@@ -360,7 +360,7 @@ export default function SosTelephonySettings() {
           />
         </div>
 
-        <div className="grid gap-x-10 gap-y-5 sm:grid-cols-2">
+        <div className="grid gap-x-10 gap-y-5 xl:grid-cols-2">
 
           <div>
             <FieldLabel
@@ -424,8 +424,8 @@ export default function SosTelephonySettings() {
             <FieldLabel
               info={
                 telephonyProvider === "twilio"
-                  ? "Twilio Auth Token used for Twilio Proxy API calls and webhook signature verification."
-                  : "Optional bearer token sent to your provisioning webhook and HMAC-SHA256 secret used to verify /voice-webhook requests."
+                  ? "Your Twilio Auth Token."
+                  : "Auth token used to verify masked call requests."
               }
             >
               {telephonyProvider === "twilio" ? "Twilio Auth Token" : "Carrier Auth Token / Webhook Secret"}
@@ -451,7 +451,8 @@ export default function SosTelephonySettings() {
             />
           </div>
         </div>
-      </Section>
+      </SettingsCard>
+      </div>
 
       <SaveBar onSave={handleSave} />
     </SettingsShell>

@@ -70,7 +70,7 @@ export default function CurrencySettings() {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1100px]"
+     
       title="Currency"
       action={
         <button

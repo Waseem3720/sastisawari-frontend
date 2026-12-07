@@ -49,20 +49,20 @@ export default function Topbar({ onOpenMenu }) {
 
   return (
     <header className="sticky top-0 z-30 bg-page px-3 pb-1 pt-3 sm:px-5 lg:px-6">
-      <div className="flex h-[70px] items-center gap-2 rounded-[22px] border border-line/80 bg-surface px-2.5 shadow-[0_18px_44px_-38px_rgba(20,22,28,0.7)] sm:gap-3 sm:px-4">
+      <div className="flex h-[70px] items-center gap-2 rounded-[22px] border border-line/70 bg-surface px-2.5 shadow-[0_16px_40px_-34px_rgba(20,22,28,0.6)] sm:gap-3 sm:px-4">
         <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             onClick={onOpenMenu}
             aria-label="Open menu"
-            className="grid size-10 place-items-center rounded-xl bg-input text-ink transition hover:bg-hover active:scale-95"
+            className="grid size-10 place-items-center rounded-full bg-input/70 text-ink-soft transition-colors duration-200 hover:bg-brand-soft hover:text-brand active:scale-95"
           >
             <Menu size={20} />
           </button>
         </div>
 
-        <div ref={boxRef} className="relative hidden w-full max-w-[430px] md:block">
-          <div className="flex h-11 items-center gap-2.5 rounded-full border border-line bg-surface px-4 shadow-[0_8px_22px_-20px_rgba(20,22,28,0.9)] transition focus-within:border-brand/40 focus-within:ring-4 focus-within:ring-brand/10">
+        <div ref={boxRef} className="relative hidden min-w-0 flex-1 md:block">
+          <div className="flex h-11 items-center gap-2.5 rounded-full border border-line/80 bg-input/60 px-4 transition-colors duration-200 focus-within:border-brand/50 focus-within:bg-surface">
             <Search size={17} className="flex-none text-ink-muted" />
             <input
               type="text"
@@ -123,7 +123,7 @@ export default function Topbar({ onOpenMenu }) {
           )}
         </div>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <div className="ml-auto flex flex-none items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() =>
@@ -131,7 +131,7 @@ export default function Topbar({ onOpenMenu }) {
                 alertCount > 0 ? `${alertCount} new SOS alerts need attention` : "No new notifications"
               )
             }
-            className="relative grid size-11 place-items-center rounded-full text-ink transition-all duration-200 hover:-translate-y-0.5 hover:bg-hover active:scale-95"
+            className="relative grid size-10 place-items-center rounded-full bg-input/70 text-ink-soft transition-colors duration-200 hover:bg-brand-soft hover:text-brand active:scale-95"
             aria-label={t("Notifications")}
             title={t("Notifications")}
           >
@@ -150,12 +150,12 @@ export default function Topbar({ onOpenMenu }) {
             onClick={toggleTheme}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             title={isDark ? "Light mode" : "Dark mode"}
-            className="grid size-11 place-items-center rounded-full text-ink-soft transition-all duration-200 hover:-translate-y-0.5 hover:bg-hover hover:text-ink active:scale-95"
+            className="grid size-10 place-items-center rounded-full bg-input/70 text-ink-soft transition-colors duration-200 hover:bg-brand-soft hover:text-brand active:scale-95"
           >
             {isDark ? <Sun size={21} strokeWidth={1.9} /> : <Moon size={21} strokeWidth={1.9} />}
           </button>
 
-          <div className="hidden items-center gap-0.5 rounded-full bg-input p-1 sm:flex">
+          <div className="hidden items-center gap-0.5 rounded-full border border-line/60 bg-input/70 p-1 sm:flex">
             {[
               { value: "en", label: "EN" },
               { value: "ur", label: "اردو" },
@@ -167,7 +167,7 @@ export default function Topbar({ onOpenMenu }) {
                 aria-pressed={lang === option.value}
                 className={`rounded-full px-3 py-1.5 text-[12px] font-bold transition-all duration-200 ${
                   lang === option.value
-                    ? "bg-brand text-white shadow-sm shadow-brand/30"
+                    ? "bg-brand-soft text-brand ring-1 ring-brand/25"
                     : "text-ink-soft hover:bg-surface hover:text-ink"
                 }`}
               >
@@ -176,13 +176,13 @@ export default function Topbar({ onOpenMenu }) {
             ))}
           </div>
 
-          <span className="mx-0.5 hidden h-8 w-px flex-none bg-line sm:block" />
+          <span className="mx-1 hidden h-8 w-px flex-none bg-line/80 sm:block" />
 
           <button
             type="button"
             onClick={() => navigate("/admin-profile")}
             aria-label="Open admin profile"
-            className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-1.5 text-left transition hover:bg-hover"
+            className="flex items-center gap-2.5 rounded-full border border-line/70 bg-input/50 py-1 pl-1 pr-2 text-left transition-colors duration-200 hover:border-brand/30 hover:bg-surface"
           >
             {profile.avatar ? (
               <img
@@ -195,9 +195,13 @@ export default function Topbar({ onOpenMenu }) {
                 {initials(adminLabel) || <User size={18} />}
               </span>
             )}
-            <span className="hidden leading-tight lg:block">
-              <span className="block text-[11.5px] font-medium text-ink-muted">{t("Admin")}</span>
-              <strong className="block text-[14px] font-bold text-ink">{adminLabel}</strong>
+            <span className="hidden min-w-0 leading-tight lg:block">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.1em] text-ink-muted">
+                {t("Admin")}
+              </span>
+              <strong className="block max-w-[170px] truncate text-[13.5px] font-bold text-ink">
+                {adminLabel}
+              </strong>
             </span>
             <ChevronDown size={15} className="hidden flex-none text-ink-muted lg:block" />
           </button>

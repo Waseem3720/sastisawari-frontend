@@ -72,7 +72,7 @@ export default function LanguageSettings() {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1080px]"
+     
       title="Language"
       action={
         <button

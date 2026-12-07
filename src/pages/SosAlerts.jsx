@@ -57,7 +57,7 @@ function AlertModal({ alert, onClose, onUpdate }) {
                 value={status}
                 onChange={(event) => setStatus(event.target.value)}
                 aria-label="SOS status"
-                className={`h-9 cursor-pointer rounded-lg border px-2.5 text-[12.5px] font-semibold outline-none transition focus:ring-2 focus:ring-brand/20 ${statusTone(
+                className={`h-9 cursor-pointer rounded-lg border px-2.5 text-[12.5px] font-semibold outline-none transition ${statusTone(
                   status
                 )}`}
               >

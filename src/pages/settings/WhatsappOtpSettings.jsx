@@ -58,7 +58,7 @@ export default function WhatsappOtpSettings() {
     try {
       const saved = await api.put(`/admin/settings/${encodeURIComponent(STORAGE_KEY)}`, values);
       setValues((current) => ({ ...current, ...(saved || {}), accessToken: "" }));
-      showToast("WhatsApp OTP settings saved securely");
+      showToast("WhatsApp OTP settings saved");
     } catch (error) {
       showToast(error.message, "error");
     }
@@ -91,7 +91,7 @@ export default function WhatsappOtpSettings() {
   return (
     <SettingsShell
       title="WhatsApp OTP Settings"
-      description="Used for customer & driver login OTP and emergency SOS alerts via Meta WhatsApp Cloud API. Credentials are encrypted in the database and loaded live by backend services."
+      description="WhatsApp OTP for customer and driver login."
       action={
         <button
           type="button"

@@ -2,7 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
 /**
- * Reusable dropdown. variant="filled" (All Driver) ya "outline" (baqi filters).
+ * Reusable dropdown. variant="filled" (All Driver highlight), "soft" (settings form
+ * selects — light brand tint, halka darker than selected pill), "input" / "outline".
  * searchable=true se andar search box aa jata hai.
  */
 export default function Dropdown({
@@ -110,13 +111,19 @@ export default function Dropdown({
         className={`flex w-full items-center justify-between border transition-all duration-200 ${
           variant === "input"
             ? "h-12 gap-2.5 rounded-xl px-3.5 text-sm font-normal text-ink"
-            : `rounded-full font-medium text-ink ${compact ? "h-10 gap-2 px-3.5 text-[13px]" : "h-[52px] gap-3 px-5 text-[14.5px]"}`
+            : variant === "soft"
+              ? "h-12 gap-3 rounded-xl px-4 text-sm font-semibold text-brand"
+              : `rounded-full font-medium text-ink ${compact ? "h-10 gap-2 px-3.5 text-[13px]" : "h-[52px] gap-3 px-5 text-[14.5px]"}`
         } ${
           variant === "filled"
             ? "border-transparent bg-brand text-white shadow-[0_12px_26px_-16px_rgba(212,13,22,0.95)] hover:bg-brand-dark"
-            : `${variant === "input" ? "bg-input" : "bg-surface"} ${
-                open ? "border-brand ring-2 ring-brand/15" : "border-line hover:border-brand/40"
-              }`
+            : variant === "soft"
+              ? `bg-[color-mix(in_oklab,var(--color-brand)_13%,var(--color-surface))] ${
+                  open ? "border-brand/60" : "border-brand/25 hover:border-brand/45"
+                }`
+              : `${variant === "input" ? "bg-input" : "bg-surface"} ${
+                  open ? "border-brand" : "border-line hover:border-brand/40"
+                }`
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">
@@ -129,14 +136,28 @@ export default function Dropdown({
               {icon}
             </span>
           )}
-          <span className={`truncate ${value === "" ? "text-ink-muted" : ""}`}>
+          <span
+            className={`truncate ${
+              value === ""
+                ? variant === "filled"
+                  ? "text-white/85"
+                  : variant === "soft"
+                    ? "text-brand/60"
+                    : "text-ink-muted"
+                : ""
+            }`}
+          >
             {value === "" ? placeholder : String(value)}
           </span>
         </span>
         <ChevronDown
           size={compact ? 15 : 18}
           className={`flex-none transition-transform duration-300 ${
-            variant === "filled" ? "text-white" : "text-ink-soft"
+            variant === "filled"
+              ? "text-white"
+              : variant === "soft"
+                ? "text-brand/80"
+                : "text-ink-soft"
           } ${open ? "rotate-180" : ""}`}
         />
       </button>

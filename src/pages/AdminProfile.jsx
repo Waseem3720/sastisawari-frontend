@@ -6,7 +6,7 @@ import { useAuthStore } from "../store/authStore.js";
 import { showToast } from "../store/toastStore.js";
 
 const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
+  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
 
 function Label({ children, required = false }) {
   return (
@@ -21,7 +21,7 @@ function PasswordField({ id, value, onChange, placeholder, autoComplete }) {
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className="flex h-12 items-center rounded-xl border border-line bg-input pr-3 transition focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+    <div className="flex h-12 items-center rounded-xl border border-line bg-input pr-3 transition focus-within:border-brand">
       <input
         id={id}
         type={visible ? "text" : "password"}

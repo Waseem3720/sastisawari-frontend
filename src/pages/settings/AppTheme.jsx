@@ -1,8 +1,8 @@
-import { Car, Pencil, Smartphone } from "lucide-react";
+import { Car, Pencil, Smartphone, Palette, Rocket } from "lucide-react";
 import {
   FieldLabel,
   SaveBar,
-  Section,
+  SettingsCard,
   SettingInput,
   SettingsShell,
   useSettingsStore,
@@ -22,7 +22,7 @@ function ColorField({ label, value, onChange }) {
   return (
     <div>
       <FieldLabel>{label}</FieldLabel>
-      <label className="mt-2 flex h-12 cursor-pointer items-center gap-3 rounded-xl border border-line bg-input px-3.5 transition-all duration-200 hover:border-brand/40 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+      <label className="mt-2 flex h-12 cursor-pointer items-center gap-3 rounded-xl border border-line bg-input px-3.5 transition-colors duration-200 hover:border-ink-muted/40 focus-within:border-brand">
         <span
           className="size-7 flex-none rounded-md ring-1 ring-black/10 transition-transform duration-200 hover:scale-105"
           style={{ background: value }}
@@ -44,33 +44,37 @@ export default function AppTheme() {
   const { values, update, save } = useSettingsStore(STORAGE_KEY, defaults);
 
   return (
-    <SettingsShell title="App Theme">
-      <Section first title="App Theme">
-        <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
-          <ColorField
-            label="Customer App Color"
-            value={values.customerColor}
-            onChange={update("customerColor")}
-          />
-          <ColorField
-            label="Driver App Color"
-            value={values.driverColor}
-            onChange={update("driverColor")}
-          />
-          <div className="sm:col-span-2">
-            <FieldLabel>App Name</FieldLabel>
-            <SettingInput
-              icon={Pencil}
-              value={values.appName}
-              onChange={update("appName")}
-              ariaLabel="App Name"
+    <SettingsShell
+      plain
+      title="App Theme"
+      description="App colors, app name and minimum app versions."
+    >
+      <div className="grid items-stretch gap-5 lg:grid-cols-2">
+        <SettingsCard icon={Palette} title="App Theme">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <ColorField
+              label="Customer App Color"
+              value={values.customerColor}
+              onChange={update("customerColor")}
             />
+            <ColorField
+              label="Driver App Color"
+              value={values.driverColor}
+              onChange={update("driverColor")}
+            />
+            <div className="sm:col-span-2">
+              <FieldLabel>App Name</FieldLabel>
+              <SettingInput
+                icon={Pencil}
+                value={values.appName}
+                onChange={update("appName")}
+                ariaLabel="App Name"
+              />
+            </div>
           </div>
-        </div>
-      </Section>
+        </SettingsCard>
 
-      <Section title="App Versions">
-        <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+        <SettingsCard icon={Rocket} title="App Versions">
           <div>
             <FieldLabel info="Customers below this version must update the app.">
               Customer App Min Version
@@ -93,10 +97,10 @@ export default function AppTheme() {
               ariaLabel="Driver App Min Version"
             />
           </div>
-        </div>
+        </SettingsCard>
+      </div>
 
-        <SaveBar onSave={() => save("App theme saved")} />
-      </Section>
+      <SaveBar onSave={() => save("App theme saved")} />
     </SettingsShell>
   );
 }

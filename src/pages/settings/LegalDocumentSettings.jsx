@@ -30,7 +30,7 @@ export default function LegalDocumentSettings({ title, storageKey, kind }) {
 
   return (
     <SettingsShell
-      maxWidth="max-w-[1180px]"
+     
       title={title}
       action={
         <div className="flex items-center gap-3">

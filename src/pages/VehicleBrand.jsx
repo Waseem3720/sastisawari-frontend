@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useRemoteList } from "../api/collection.js";
 import { confirmDelete } from "../store/confirmStore.js";
-import { Pencil, Plus, Trash2, X, Car } from "lucide-react";
+import { Car, Pencil, Plus, Trash2, X } from "lucide-react";
 import Dropdown from "../components/Dropdown.jsx";
 import Pagination from "../components/Pagination.jsx";
 import PageHero from "../components/PageHero.jsx";
@@ -9,7 +9,7 @@ import { showToast } from "../store/toastStore.js";
 import { perPageOptions } from "../config/options.js";
 
 const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
+  "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
 
 function StatusToggle({ checked, label, onChange }) {
   return (
@@ -47,24 +47,20 @@ function BrandModal({ brand, brands, onClose, onSave }) {
     setError("");
 
     const name = form.name.trim();
-    if (!name) {
-      setError("Brand name is required.");
-      return;
-    }
+    if (!name) return setError("Brand name is required.");
+    if (name.length > 50) return setError("Brand name cannot be longer than 50 characters.");
+
     if (
       brands.some(
         (item) => item.id !== brand?.id && String(item.name || "").toLowerCase() === name.toLowerCase()
       )
     ) {
-      setError("A brand with this name already exists.");
-      return;
+      return setError("A brand with this name already exists.");
     }
 
-    onSave({
-      name,
-      logo_url: form.logo_url.trim() || null,
-      is_active: Boolean(form.is_active),
-    });
+    const logo = form.logo_url.trim();
+
+    onSave({ name, logo_url: logo || null, is_active: Boolean(form.is_active) });
     showToast(isEdit ? "Brand updated successfully" : "Brand added successfully");
     onClose();
   };
@@ -73,10 +69,12 @@ function BrandModal({ brand, brands, onClose, onSave }) {
     <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center overflow-y-auto bg-black/45 p-4">
       <form
         onSubmit={submit}
-        className="w-full max-w-[600px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
+        className="w-full max-w-[620px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-line bg-input px-6 py-4">
-          <h3 className="text-lg font-bold text-ink">Vehicle Brand</h3>
+          <h3 className="text-lg font-bold text-ink">
+            {isEdit ? "Edit Vehicle Brand" : "Add Vehicle Brand"}
+          </h3>
           <button
             type="button"
             onClick={onClose}
@@ -98,7 +96,7 @@ function BrandModal({ brand, brands, onClose, onSave }) {
                 onChange={(event) =>
                   setForm((current) => ({ ...current, name: event.target.value }))
                 }
-                placeholder="e.g. Suzuki, Toyota, Honda"
+                placeholder="e.g. Toyota"
                 autoFocus
                 className={`mt-1.5 ${inputClass}`}
               />
@@ -106,9 +104,9 @@ function BrandModal({ brand, brands, onClose, onSave }) {
 
             <div>
               <span className="block text-[13px] font-semibold text-ink">Status</span>
-              <div className="mt-1.5 flex h-12 items-center">
+              <div className="mt-1.5 h-12">
                 <StatusToggle
-                  checked={Boolean(form.is_active)}
+                  checked={form.is_active}
                   label="Brand status"
                   onChange={() =>
                     setForm((current) => ({ ...current, is_active: !current.is_active }))
@@ -118,19 +116,28 @@ function BrandModal({ brand, brands, onClose, onSave }) {
             </div>
           </div>
 
-          <label className="mt-4 block">
-            <span className="text-[13px] font-semibold text-ink">Logo URL</span>
-            <input
-              type="url"
-              maxLength={500}
-              value={form.logo_url ?? ""}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, logo_url: event.target.value }))
-              }
-              placeholder="Optional https://... logo URL (max 500 chars)"
-              className={`mt-1.5 ${inputClass}`}
-            />
-          </label>
+          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Logo URL</span>
+              <input
+                type="url"
+                value={form.logo_url}
+                onChange={(event) =>
+                  setForm((current) => ({ ...current, logo_url: event.target.value }))
+                }
+                placeholder="https://..."
+                className={`mt-1.5 ${inputClass}`}
+              />
+            </label>
+
+            {form.logo_url ? (
+              <img
+                src={form.logo_url}
+                alt="Brand logo preview"
+                className="size-12 rounded-xl border border-line object-contain p-1"
+              />
+            ) : null}
+          </div>
 
           {error && (
             <p className="mt-4 rounded-xl bg-red-bg px-4 py-2.5 text-[13px] font-semibold text-red-text">
@@ -175,13 +182,18 @@ export default function VehicleBrand() {
   const saveBrand = (values) =>
     setBrands((current) => {
       if (modal.mode === "edit") {
-        return current.map((item) =>
-          item.id === modal.brand.id ? { ...item, ...values } : item
-        );
+        return current.map((item) => (item.id === modal.brand.id ? { ...item, ...values } : item));
       }
 
       return [{ ...values, id: `vb-${Date.now().toString(36)}` }, ...current];
     });
+
+  const toggleActive = (brand) =>
+    setBrands((current) =>
+      current.map((item) =>
+        item.id === brand.id ? { ...item, is_active: !item.is_active } : item
+      )
+    );
 
   const removeBrand = (id) => {
     setBrands((current) => current.filter((item) => item.id !== id));
@@ -217,7 +229,7 @@ export default function VehicleBrand() {
         </div>
 
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[760px] border-separate border-spacing-0 text-sm">
+          <table className="w-full min-w-[720px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 {["Brand Name", "Logo", "Status", "Actions"].map((label) => (
@@ -242,20 +254,24 @@ export default function VehicleBrand() {
                       <img
                         src={brand.logo_url}
                         alt={brand.name}
-                        className="size-9 rounded-lg object-contain"
+                        className="size-11 rounded-xl border border-line object-contain p-1"
                       />
                     ) : (
-                      <span className="text-xs text-ink-muted">—</span>
+                      <span className="grid size-11 place-items-center rounded-xl bg-avatar text-ink-muted">
+                        <Car size={20} />
+                      </span>
                     )}
                   </td>
                   <td className="border-b border-line-soft px-4 py-3">
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => toggleActive(brand)}
                       className={`text-[13px] font-semibold ${
                         brand.is_active ? "text-green-text" : "text-red-text"
                       }`}
                     >
                       {brand.is_active ? "Enable" : "Disable"}
-                    </span>
+                    </button>
                   </td>
                   <td className="border-b border-line-soft px-4 py-3">
                     <div className="flex items-center gap-2">
@@ -269,7 +285,9 @@ export default function VehicleBrand() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => confirmDelete(() => removeBrand(brand.id), "Delete this brand?")}
+                        onClick={() =>
+                          confirmDelete(() => removeBrand(brand.id), "Delete this brand?")
+                        }
                         aria-label={`Delete ${brand.name} brand`}
                         className="grid size-9 place-items-center rounded-xl text-brand transition hover:bg-brand-soft active:scale-95"
                       >

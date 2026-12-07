@@ -110,7 +110,7 @@ export default function IncentiveSettings() {
                 min="0"
                 value={settings[field.key]}
                 onChange={setField(field.key)}
-                className="mt-2 h-[56px] w-full rounded-xl border border-line bg-input px-4 text-[15px] text-ink outline-none transition-all duration-200 focus:border-brand focus:ring-2 focus:ring-brand/15"
+                className="mt-2 h-[56px] w-full rounded-xl border border-line bg-input px-4 text-[15px] text-ink outline-none transition-all duration-200 focus:border-brand"
               />
             </label>
           ))}
