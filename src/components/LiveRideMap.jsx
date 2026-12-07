@@ -1,10 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useMemo } from "react";
 import { useDriversStore } from "../store/driverStore.js";
 import { Link } from "react-router-dom";
 import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import { ArrowRight, Car, MapPin, Radio, Star } from "lucide-react";
 import { useRemoteSettings } from "../api/settings.js";
+import ProviderMap from "./ProviderMap.jsx";
 
 const DEFAULT_CENTER = [31.5204, 74.3587];
 const carIcon = L.divIcon({
@@ -39,41 +39,30 @@ export default function LiveRideMap() {
     defaultLat: String(DEFAULT_CENTER[0]),
     defaultLng: String(DEFAULT_CENTER[1]),
   });
-  const container = useRef(null);
-  const mapRef = useRef(null);
+
   const driver = allDrivers.find((item) => item.online) ?? allDrivers[0];
   const rideId = String(driver?.id ?? "").replace("drv-", "").toUpperCase();
 
-  useEffect(() => {
-    if (!container.current || mapRef.current) return undefined;
-
+  const center = useMemo(() => {
     const lat = Number(mapSettings?.defaultLat);
     const lng = Number(mapSettings?.defaultLng);
-    const center = Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : DEFAULT_CENTER;
+    return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : DEFAULT_CENTER;
+  }, [mapSettings?.defaultLat, mapSettings?.defaultLng]);
 
-    const map = L.map(container.current, {
-      center,
-      zoom: 12,
-      zoomControl: false,
-      attributionControl: false,
-      scrollWheelZoom: false,
-      dragging: false,
-    });
-
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(map);
-
-    const online = allDrivers.filter((item) => item.online).slice(0, 6);
-    const positions = online.map((item) => [item.lat, item.lng]);
-
-    positions.forEach((position) => L.marker(position, { icon: carIcon }).addTo(map));
-
-    mapRef.current = map;
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-    };
-  }, []);
+  const markers = useMemo(
+    () =>
+      allDrivers
+        .filter((item) => item.online)
+        .slice(0, 6)
+        .filter((item) => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng)))
+        .map((item) => ({
+          lat: Number(item.lat),
+          lng: Number(item.lng),
+          title: item.name,
+          icon: carIcon,
+        })),
+    [allDrivers]
+  );
 
   return (
     <article className="relative flex flex-col overflow-hidden rounded-[24px] bg-surface p-4 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 sm:p-5">
@@ -105,7 +94,13 @@ export default function LiveRideMap() {
       </div>
 
       <div className="relative z-10 mt-4 flex-1 overflow-hidden rounded-[18px] ring-1 ring-line">
-        <div ref={container} className="z-0 h-[300px] w-full bg-line-soft" />
+        <ProviderMap
+          center={center}
+          zoom={12}
+          interactive={false}
+          markers={markers}
+          className="z-0 h-[300px] w-full bg-line-soft"
+        />
 
         <svg
           aria-hidden="true"
@@ -170,10 +165,7 @@ export default function LiveRideMap() {
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-full bg-surface/95 px-2.5 py-1.5 text-[10px] font-semibold text-ink-soft shadow ring-1 ring-black/5">
             {LEGEND.map((item) => (
               <span key={item.label} className="inline-flex items-center gap-1">
-                <span
-                  className="size-1.5 rounded-full"
-                  style={{ background: item.tone }}
-                />
+                <span className="size-1.5 rounded-full" style={{ background: item.tone }} />
                 {item.label}
               </span>
             ))}

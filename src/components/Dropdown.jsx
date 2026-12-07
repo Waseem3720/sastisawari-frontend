@@ -107,18 +107,16 @@ export default function Dropdown({
         aria-activedescendant={
           open && activeIndex >= 0 ? `${listId}-option-${activeIndex}` : undefined
         }
-        className={`flex w-full items-center justify-between rounded-full border font-medium text-ink transition-all duration-200 ${
-          compact ? "h-10 gap-2 px-3.5 text-[13px]" : "h-[52px] gap-3 px-5 text-[14.5px]"
+        className={`flex w-full items-center justify-between border transition-all duration-200 ${
+          variant === "input"
+            ? "h-12 gap-2.5 rounded-xl px-3.5 text-sm font-normal text-ink"
+            : `rounded-full font-medium text-ink ${compact ? "h-10 gap-2 px-3.5 text-[13px]" : "h-[52px] gap-3 px-5 text-[14.5px]"}`
         } ${
           variant === "filled"
             ? "border-transparent bg-brand text-white shadow-[0_12px_26px_-16px_rgba(212,13,22,0.95)] hover:bg-brand-dark"
-            : "bg-surface"
-        } ${
-          variant === "filled"
-            ? ""
-            : open
-              ? "border-brand ring-2 ring-brand/15"
-              : "border-line hover:border-brand/40"
+            : `${variant === "input" ? "bg-input" : "bg-surface"} ${
+                open ? "border-brand ring-2 ring-brand/15" : "border-line hover:border-brand/40"
+              }`
         }`}
       >
         <span className="flex min-w-0 items-center gap-2">

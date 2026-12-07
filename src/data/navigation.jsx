@@ -180,6 +180,7 @@ export const navigation = [
           { label: "Hierarchy Check", path: "/settings/driver-incentive/hierarchy" },
           { label: "Surge Pricing", path: "/settings/surge-pricing" },
           { label: "Map Settings", path: "/settings/map" },
+          { label: "SOS & Masked Calling", path: "/settings/sos-telephony" },
           { label: "WhatsApp OTP Settings", path: "/settings/whatsapp-otp" },
           { label: "SMTP Settings", path: "/settings/smtp" },
           { label: "Payment", path: "/settings/payment" },

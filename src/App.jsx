@@ -51,6 +51,7 @@ const SubscriptionBusinessModel = lazy(() => import("./pages/settings/Subscripti
 const DriverRideSetting = lazy(() => import("./pages/settings/DriverRideSetting.jsx"));
 const SurgePricingSettings = lazy(() => import("./pages/settings/SurgePricingSettings.jsx"));
 const MapSettings = lazy(() => import("./pages/settings/MapSettings.jsx"));
+const SosTelephonySettings = lazy(() => import("./pages/settings/SosTelephonySettings.jsx"));
 const WhatsappOtpSettings = lazy(() => import("./pages/settings/WhatsappOtpSettings.jsx"));
 const SmtpSettings = lazy(() => import("./pages/settings/SmtpSettings.jsx"));
 const ContactUs = lazy(() => import("./pages/settings/ContactUs.jsx"));
@@ -107,6 +108,7 @@ const handledPaths = [
   "/settings/driver-ride",
   "/settings/surge-pricing",
   "/settings/map",
+  "/settings/sos-telephony",
   "/settings/whatsapp-otp",
   "/settings/smtp",
   "/settings/contact",
@@ -203,6 +205,7 @@ export default function App() {
           <Route path="/settings/driver-ride" element={<DriverRideSetting />} />
           <Route path="/settings/surge-pricing" element={<SurgePricingSettings />} />
           <Route path="/settings/map" element={<MapSettings />} />
+          <Route path="/settings/sos-telephony" element={<SosTelephonySettings />} />
           <Route path="/settings/whatsapp-otp" element={<WhatsappOtpSettings />} />
           <Route path="/settings/smtp" element={<SmtpSettings />} />
           <Route path="/settings/contact" element={<ContactUs />} />

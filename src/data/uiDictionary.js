@@ -774,7 +774,6 @@ const uiDictionary = {
   "Mapbox Access Token": "میپ باکس ایکسیس ٹوکن",
   "Google Map Key": "گوگل میپ کی",
   Mapbox: "میپ باکس",
-  "OSM Map": "OSM میپ",
   "Google Map": "گوگل میپ",
   "Map settings saved": "میپ سیٹنگز محفوظ ہو گئیں",
   "Enable WhatsApp OTP": "واٹس ایپ او ٹی پی فعال کریں",

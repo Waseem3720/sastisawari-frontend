@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageHero from "../components/PageHero.jsx";
-import { Link } from "react-router-dom";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
 import { MapPin, RefreshCw, Car } from "lucide-react";
 import { useDriversStore } from "../store/driverStore";
 import { useRemoteList } from "../api/collection.js";
 import { useRemoteSettings } from "../api/settings.js";
+import ProviderMap from "../components/ProviderMap.jsx";
 
 const DEFAULT_CENTER = [31.5204, 74.3587];
 
-/** Leaflet tooltip HTML render karta hai — record text escape karo (BUG-21). */
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) => {
     const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -31,17 +28,12 @@ export default function OnlineDrivers() {
     return Number.isFinite(lat) && Number.isFinite(lng) ? [lat, lng] : DEFAULT_CENTER;
   }, [mapSettings?.defaultLat, mapSettings?.defaultLng]);
 
-  const mapContainer = useRef(null);
   const mapRef = useRef(null);
-  const markersRef = useRef([]);
-
   const [refreshing, setRefreshing] = useState(false);
   const refreshTimer = useRef(null);
 
-  /* Unmount par pending refresh timer clear */
   useEffect(() => () => window.clearTimeout(refreshTimer.current), []);
 
-  /* Location service ke live locations + identity profile (naam, plate) ko merge karo. */
   const onlineDrivers = useMemo(() => {
     const byUserId = new Map(drivers.map((driver) => [driver.user_id ?? driver.id, driver]));
     const rows = Array.isArray(locationRows) ? locationRows : [];
@@ -60,84 +52,28 @@ export default function OnlineDrivers() {
       .filter((driver) => Number.isFinite(driver.lat) && Number.isFinite(driver.lng));
   }, [locationRows, drivers]);
 
-  /* map ek hi dafa banta hai */
-  useEffect(() => {
-    if (!containerReady()) return undefined;
-
-    function containerReady() {
-      return Boolean(mapContainer.current && !mapRef.current);
-    }
-
-    const map = L.map(mapContainer.current, {
-      center: mapCenter,
-      zoom: 12,
-      zoomControl: true,
-      attributionControl: true,
-      scrollWheelZoom: true,
-    });
-
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap contributors",
-    }).addTo(map);
-
-    mapRef.current = map;
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-      markersRef.current = [];
-    };
-  }, []);
-
-  useEffect(() => {
-    if (mapRef.current && onlineDrivers.length === 0) {
-      mapRef.current.setView(mapCenter, 12);
-    }
-  }, [mapCenter, onlineDrivers.length]);
-
-  /* online drivers ke green dots */
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
-
-    onlineDrivers.forEach((driver) => {
-      const marker = L.circleMarker([driver.lat, driver.lng], {
-        radius: 7,
-        color: "var(--color-surface)",
-        weight: 2,
-        fillColor: "var(--color-accent-green)",
-        fillOpacity: 1,
-      })
-        .addTo(map)
-        .bindTooltip(
-          `<strong>${escapeHtml(driver.name)}</strong><br/>${escapeHtml(
-            driver.area
-          )}<br/>${escapeHtml(driver.vehicle?.plate ?? "—")}`,
-          { direction: "top", offset: [0, -8], opacity: 0.95 }
-        );
-
-      marker.on("click", () => map.flyTo([driver.lat, driver.lng], 15, { duration: 0.6 }));
-      markersRef.current.push(marker);
-    });
-  }, [onlineDrivers]);
+  const mapMarkers = useMemo(
+    () =>
+      onlineDrivers.map((d) => ({
+        lat: d.lat,
+        lng: d.lng,
+        title: d.name,
+        tooltipHtml: `<strong>${escapeHtml(d.name)}</strong><br/>${escapeHtml(d.area)}<br/>${escapeHtml(
+          d.vehicle?.plate ?? "—"
+        )}`,
+      })),
+    [onlineDrivers]
+  );
 
   const handleRefresh = () => {
-    const map = mapRef.current;
     setRefreshing(true);
-    if (map) {
-      map.closePopup();
-      map.setView(mapCenter, 12);
-    }
+    mapRef.current?.resetView();
     locationMeta.reload?.();
-    setRefreshing(false);
+    refreshTimer.current = window.setTimeout(() => setRefreshing(false), 400);
   };
 
   const focusDriver = (driver) => {
-    mapRef.current?.flyTo([driver.lat, driver.lng], 15, { duration: 0.6 });
+    mapRef.current?.flyTo(driver.lat, driver.lng, 15);
   };
 
   return (
@@ -146,7 +82,7 @@ export default function OnlineDrivers() {
 
       <section className="animate-rise rounded-[20px] bg-surface p-4 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 transition-colors duration-300 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
             <span className="rounded-xl bg-brand-soft px-4 py-2.5 text-sm font-bold text-brand">
               {onlineDrivers.length} Online
             </span>
@@ -164,7 +100,14 @@ export default function OnlineDrivers() {
 
         <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="relative z-0 h-[520px] overflow-hidden rounded-2xl ring-1 ring-line">
-            <div ref={mapContainer} className="size-full" />
+            <ProviderMap
+              ref={mapRef}
+              center={mapCenter}
+              zoom={12}
+              interactive
+              markers={mapMarkers}
+              className="size-full"
+            />
           </div>
 
           <div className="flex h-[520px] flex-col rounded-2xl bg-input p-4">
