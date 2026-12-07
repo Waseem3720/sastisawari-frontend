@@ -1,15 +1,20 @@
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { useRemoteList } from "../api/collection.js";
 import PageHero from "../components/PageHero.jsx";
 import { confirmDelete } from "../store/confirmStore.js";
-import { Link } from "react-router-dom";
-import { Info, Pencil, Plus, Trash2, Upload, User, X, Car } from "lucide-react";
+import { Pencil, Plus, Trash2, X, Car } from "lucide-react";
 import { showToast } from "../store/toastStore.js";
 
 const inputClass =
   "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/15 placeholder:text-ink-muted";
 
-const numberValue = (value) => (value === null || value === undefined ? "" : String(value));
+const slugifyCode = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 30);
 
 function StatusToggle({ checked, label, onChange }) {
   return (
@@ -32,71 +37,80 @@ function StatusToggle({ checked, label, onChange }) {
   );
 }
 
-function VehicleTypeModal({ item, onClose, onSave }) {
+function VehicleTypeModal({ item, types, onClose, onSave }) {
   const isEdit = Boolean(item);
-  const fileRef = useRef(null);
-  const [zones] = useRemoteList("/admin/zones/zone");
-
+  const [codeEdited, setCodeEdited] = useState(isEdit);
   const [form, setForm] = useState({
     title: item?.title ?? "",
-    persons: item?.persons ?? "",
-    active: item?.active ?? true,
-    image: item?.image ?? "",
+    code: item?.code ?? "",
+    seating_capacity: item?.seating_capacity ?? "",
+    luggage_capacity_bags: item?.luggage_capacity_bags ?? "0",
+    max_weight_kg: item?.max_weight_kg ?? "",
+    icon_url: item?.icon_url ?? "",
+    is_active: item?.is_active ?? true,
   });
-  const [charges, setCharges] = useState(() =>
-    zones.reduce((acc, zone) => {
-      acc[zone.name] = {
-        minDistance: "",
-        minDistanceCharge: "",
-        perKmCharge: "",
-        holdCharge: "",
-        minuteCharge: "",
-        nightCharge: "",
-        ...(item?.zoneCharges?.[zone.name] ?? {}),
-      };
-      return acc;
-    }, {})
-  );
-  const [showFareInfo, setShowFareInfo] = useState(false);
   const [error, setError] = useState("");
+
+  const handleTitleChange = (event) => {
+    const title = event.target.value;
+    setForm((current) => ({
+      ...current,
+      title,
+      code: codeEdited ? current.code : slugifyCode(title),
+    }));
+  };
+
+  const handleCodeChange = (event) => {
+    setCodeEdited(true);
+    setForm((current) => ({ ...current, code: slugifyCode(event.target.value) }));
+  };
 
   const setField = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
-
-  const setCharge = (zoneName, key, value) =>
-    setCharges((current) => ({
-      ...current,
-      [zoneName]: { ...current[zoneName], [key]: value },
-    }));
-
-  const pickImage = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => setForm((current) => ({ ...current, image: String(reader.result) }));
-    reader.readAsDataURL(file);
-  };
 
   const submit = (event) => {
     event.preventDefault();
     setError("");
 
-    if (!form.title.trim()) {
+    const title = form.title.trim();
+    const code = slugifyCode(form.code || title);
+    const seating = Number(form.seating_capacity);
+    const luggage = form.luggage_capacity_bags === "" ? 0 : Number(form.luggage_capacity_bags);
+    const maxWeight = form.max_weight_kg === "" ? null : Number(form.max_weight_kg);
+
+    if (!title) {
       setError("Title is required.");
       return;
     }
-    if (!form.persons || Number(form.persons) <= 0) {
-      setError("Person count is required.");
+    if (!code) {
+      setError("Code is required (letters, numbers, underscores).");
+      return;
+    }
+    if (types.some((t) => t.id !== item?.id && String(t.code || "").toLowerCase() === code)) {
+      setError("A vehicle type with this code already exists.");
+      return;
+    }
+    if (!Number.isInteger(seating) || seating <= 0) {
+      setError("Seating capacity must be a positive whole number.");
+      return;
+    }
+    if (!Number.isInteger(luggage) || luggage < 0) {
+      setError("Luggage bags must be 0 or greater.");
+      return;
+    }
+    if (maxWeight !== null && (!Number.isFinite(maxWeight) || maxWeight < 0)) {
+      setError("Max weight must be a valid non-negative number.");
       return;
     }
 
     onSave({
-      title: form.title.trim(),
-      persons: Number(form.persons),
-      active: form.active,
-      image: form.image,
-      zoneCharges: charges,
+      code,
+      title,
+      seating_capacity: seating,
+      luggage_capacity_bags: luggage,
+      max_weight_kg: maxWeight,
+      icon_url: form.icon_url.trim() || null,
+      is_active: Boolean(form.is_active),
     });
 
     showToast(isEdit ? "Vehicle type updated successfully" : "Vehicle type added successfully");
@@ -107,10 +121,10 @@ function VehicleTypeModal({ item, onClose, onSave }) {
     <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center overflow-y-auto bg-black/45 p-4">
       <form
         onSubmit={submit}
-        className="flex max-h-[92vh] w-full max-w-[760px] animate-pop flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-[680px] animate-pop flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl"
       >
         <div className="flex flex-none items-center justify-between border-b border-line bg-input px-6 py-4">
-          <h3 className="text-lg font-bold text-ink">VehicleType</h3>
+          <h3 className="text-lg font-bold text-ink">Vehicle Type</h3>
           <button
             type="button"
             onClick={onClose}
@@ -122,142 +136,96 @@ function VehicleTypeModal({ item, onClose, onSave }) {
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-6">
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="flex h-[120px] w-full max-w-[560px] flex-col items-center justify-center gap-1 rounded-xl bg-input text-center transition hover:bg-hover"
-            >
-              {form.image ? (
-                <img src={form.image} alt="Vehicle type" className="h-full w-full rounded-xl object-cover" />
-              ) : (
-                <>
-                  <span className="flex items-center gap-2 text-[14px] font-semibold text-ink-soft">
-                    upload image
-                    <Upload size={18} />
-                  </span>
-                </>
-              )}
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              onChange={pickImage}
-              className="hidden"
-            />
-          </div>
-
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="text-[13px] font-semibold text-ink">Title</span>
+              <span className="text-[13px] font-semibold text-ink">Title *</span>
               <input
                 type="text"
+                maxLength={50}
                 value={form.title}
-                onChange={setField("title")}
-                placeholder="Enter Title"
+                onChange={handleTitleChange}
+                placeholder="e.g. Car"
+                autoFocus
                 className={`mt-1.5 ${inputClass}`}
               />
             </label>
 
             <label className="block">
-              <span className="text-[13px] font-semibold text-ink">Person</span>
+              <span className="text-[13px] font-semibold text-ink">Code *</span>
+              <input
+                type="text"
+                maxLength={30}
+                value={form.code}
+                onChange={handleCodeChange}
+                placeholder="e.g. car, bike, rikshaw"
+                className={`mt-1.5 ${inputClass}`}
+              />
+            </label>
+
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Seating Capacity *</span>
               <input
                 type="number"
                 min="1"
-                value={form.persons}
-                onChange={setField("persons")}
-                placeholder="Enter Person"
+                step="1"
+                value={form.seating_capacity}
+                onChange={setField("seating_capacity")}
+                placeholder="e.g. 4"
                 className={`mt-1.5 ${inputClass}`}
               />
             </label>
-          </div>
 
-          <div className="mt-4">
-            <span className="block text-[13px] font-semibold text-ink">Status</span>
-            <div className="mt-1.5 h-12">
-              <StatusToggle
-                checked={form.active}
-                label="Vehicle type status"
-                onChange={() => setForm((current) => ({ ...current, active: !current.active }))}
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Luggage Capacity (Bags)</span>
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value={form.luggage_capacity_bags}
+                onChange={setField("luggage_capacity_bags")}
+                placeholder="0"
+                className={`mt-1.5 ${inputClass}`}
               />
+            </label>
+
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Max Weight (kg)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.max_weight_kg ?? ""}
+                onChange={setField("max_weight_kg")}
+                placeholder="Optional (e.g. 500)"
+                className={`mt-1.5 ${inputClass}`}
+              />
+            </label>
+
+            <div>
+              <span className="block text-[13px] font-semibold text-ink">Status</span>
+              <div className="mt-1.5 flex h-12 items-center">
+                <StatusToggle
+                  checked={Boolean(form.is_active)}
+                  label="Vehicle type status"
+                  onChange={() =>
+                    setForm((current) => ({ ...current, is_active: !current.is_active }))
+                  }
+                />
+              </div>
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <h4 className="text-[16px] font-bold text-ink">Zone Charges</h4>
-            <button
-              type="button"
-              onClick={() => setShowFareInfo((current) => !current)}
-              className="flex items-center gap-1.5 text-[13px] font-semibold text-brand transition hover:text-brand-dark"
-            >
-              <Info size={15} />
-              Fare Calculation Info
-            </button>
-          </div>
-
-          {showFareInfo && (
-            <p className="mt-3 rounded-xl bg-brand-soft px-4 py-3 text-[13px] leading-relaxed text-ink">
-              Total Fare = Minimum Distance Charge + (Extra Km × Per Km Charge) + Hold Charge +
-              Minute Charge + Night Charges Increment.
-            </p>
-          )}
-
-          <div className="mt-2">
-            {zones.map((zone, index) => (
-              <div
-                key={zone.id}
-                className={`${index === 0 ? "pt-3" : "mt-5 border-t border-line pt-5"}`}
-              >
-                <h5 className="text-[17px] font-bold text-brand">{zone.name}</h5>
-
-                <div className="mt-3 grid gap-4 sm:grid-cols-3">
-                  {[
-                    ["Minimum Distance (in Km)", "minDistance"],
-                    ["Minimum Distance Charge", "minDistanceCharge"],
-                    ["Per Km Charge", "perKmCharge"],
-                    ["Hold Charge", "holdCharge"],
-                    ["Minute Charge", "minuteCharge"],
-                  ].map(([label, key]) => (
-                    <label key={key} className="block">
-                      <span className="text-[13px] font-semibold text-ink">{label}</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="any"
-                        value={numberValue(charges[zone.name][key])}
-                        onChange={(event) => setCharge(zone.name, key, event.target.value)}
-                        placeholder={`Enter ${label}`}
-                        className={`mt-1.5 ${inputClass}`}
-                      />
-                    </label>
-                  ))}
-
-                  <label className="block">
-                    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                      Increment for Night Charges
-                      <Info size={14} className="text-ink-muted" />
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={numberValue(charges[zone.name].nightCharge)}
-                      onChange={(event) => setCharge(zone.name, "nightCharge", event.target.value)}
-                      placeholder="Enter Increment for Night Charges"
-                      className={`mt-1.5 ${inputClass}`}
-                    />
-                  </label>
-                </div>
-              </div>
-            ))}
-
-            {zones.length === 0 && (
-              <p className="mt-4 rounded-xl bg-input px-4 py-3 text-[13px] text-ink-muted">
-                Koi zone nahi mila. Pehle Zone page se zone add karein.
-              </p>
-            )}
-          </div>
+          <label className="mt-4 block">
+            <span className="text-[13px] font-semibold text-ink">Icon URL</span>
+            <input
+              type="url"
+              maxLength={500}
+              value={form.icon_url ?? ""}
+              onChange={setField("icon_url")}
+              placeholder="Optional https://... icon image URL (max 500 chars)"
+              className={`mt-1.5 ${inputClass}`}
+            />
+          </label>
 
           {error && (
             <p className="mt-4 rounded-xl bg-red-bg px-4 py-2.5 text-[13px] font-semibold text-red-text">
@@ -278,7 +246,7 @@ function VehicleTypeModal({ item, onClose, onSave }) {
             type="submit"
             className="h-11 rounded-xl bg-brand px-8 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark active:scale-95"
           >
-            {isEdit ? "Edit" : "Save"}
+            {isEdit ? "Update" : "Save"}
           </button>
         </div>
       </form>
@@ -287,7 +255,7 @@ function VehicleTypeModal({ item, onClose, onSave }) {
 }
 
 export default function VehicleType() {
-  const [types, setTypes, listStatus] = useRemoteList("/admin/vehicles/types");
+  const [types, setTypes] = useRemoteList("/admin/vehicles/types");
   const [modal, setModal] = useState(null);
 
   const saveType = (values) =>
@@ -303,7 +271,7 @@ export default function VehicleType() {
 
   const toggleActive = (id) =>
     setTypes((current) =>
-      current.map((item) => (item.id === id ? { ...item, active: !item.active } : item))
+      current.map((item) => (item.id === id ? { ...item, is_active: !item.is_active } : item))
     );
 
   const removeType = (id) => {
@@ -313,11 +281,11 @@ export default function VehicleType() {
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-6 lg:p-7">
-      <PageHero title="VehicleType" icon={Car} />
+      <PageHero title="Vehicle Type" icon={Car} />
 
       <section className="animate-rise rounded-[20px] bg-surface p-4 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 transition-colors duration-300 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
+          <button
             type="button"
             onClick={() => setModal({ mode: "add" })}
             className="flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-md shadow-brand/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
@@ -331,7 +299,7 @@ export default function VehicleType() {
           <table className="w-full min-w-[820px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
-                {["Title", "Vehicle type Image", "Active", "Persons", "Actions"].map((label) => (
+                {["Title", "Code", "Icon", "Active", "Seats", "Luggage / Max kg", "Actions"].map((label) => (
                   <th
                     key={label}
                     className="whitespace-nowrap bg-table-head px-4 py-3 text-left font-semibold text-ink first:rounded-l-[10px] last:rounded-r-[10px]"
@@ -348,27 +316,36 @@ export default function VehicleType() {
                   <td className="border-b border-line-soft px-4 py-3 font-medium text-ink">
                     {item.title}
                   </td>
+                  <td className="border-b border-line-soft px-4 py-3 font-mono text-xs text-ink-soft">
+                    {item.code}
+                  </td>
                   <td className="border-b border-line-soft px-4 py-3">
-                    {item.image ? (
+                    {item.icon_url ? (
                       <img
-                        src={item.image}
+                        src={item.icon_url}
                         alt={item.title}
-                        className="size-11 rounded-full object-cover"
+                        className="size-10 rounded-full object-cover"
                       />
                     ) : (
-                      <span className="grid size-11 place-items-center rounded-full bg-avatar text-ink-muted">
-                        <User size={22} />
+                      <span className="grid size-10 place-items-center rounded-full bg-avatar text-ink-muted">
+                        <Car size={18} />
                       </span>
                     )}
                   </td>
                   <td className="border-b border-line-soft px-4 py-3">
                     <StatusToggle
-                      checked={item.active}
+                      checked={Boolean(item.is_active)}
                       label={`Active status for ${item.title}`}
                       onChange={() => toggleActive(item.id)}
                     />
                   </td>
-                  <td className="border-b border-line-soft px-4 py-3 text-ink">{item.persons}</td>
+                  <td className="border-b border-line-soft px-4 py-3 text-ink">
+                    {item.seating_capacity}
+                  </td>
+                  <td className="border-b border-line-soft px-4 py-3 text-ink-soft">
+                    {item.luggage_capacity_bags ?? 0} bags
+                    {item.max_weight_kg ? ` · ${item.max_weight_kg} kg` : ""}
+                  </td>
                   <td className="border-b border-line-soft px-4 py-3">
                     <div className="flex items-center gap-2">
                       <button
@@ -394,7 +371,7 @@ export default function VehicleType() {
 
               {types.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-14 text-center text-sm text-ink-muted">
+                  <td colSpan={7} className="px-4 py-14 text-center text-sm text-ink-muted">
                     No vehicle types yet. Use “Add Vehicle Type” to create one.
                   </td>
                 </tr>
@@ -407,6 +384,7 @@ export default function VehicleType() {
       {modal && (
         <VehicleTypeModal
           item={modal.item}
+          types={types}
           onClose={() => setModal(null)}
           onSave={saveType}
         />

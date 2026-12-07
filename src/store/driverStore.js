@@ -34,8 +34,15 @@ export function topUpDriverWallet(id, amount) {
   return driverAction(id, "POST", "/wallet/topup", { amount: value });
 }
 
-export function updateDriverVehicle(id, vehicle) {
-  return driverAction(id, "PUT", "/vehicle", vehicle);
+export async function updateDriverVehicle(id, vehicle) {
+  try {
+    const response = await api.put(`/admin/drivers/${id}/vehicle`, vehicle);
+    showToast("Driver vehicle updated");
+    return { ok: true, vehicle: response };
+  } catch (error) {
+    showToast(error.message, "error");
+    return { ok: false, message: error.message };
+  }
 }
 
 /** Driver approval — pending se approved list mein jata hai (server par). */

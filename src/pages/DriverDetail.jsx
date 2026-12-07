@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowDownLeft,
@@ -29,6 +29,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { api } from "../api/client.js";
 import { useDriversStore } from "../store/driverStore";
 import EmptyPage from "./EmptyPage.jsx";
 import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
@@ -174,26 +175,18 @@ function AmountModal({ title, label, placeholder, submitLabel, onClose, onSubmit
 
 function VehicleModal({ vehicle, onClose, onSave }) {
   const [form, setForm] = useState({
-    brand: vehicle.brand,
-    model: vehicle.model,
-    plate: vehicle.plate,
-    type: vehicle.type,
-    title: vehicle.title,
-    capacity: vehicle.capacity,
+    license_plate: vehicle.license_plate === "—" ? "" : vehicle.license_plate,
+    color: vehicle.color === "—" ? "" : vehicle.color,
+    model_year: vehicle.model_year === "—" ? "" : String(vehicle.model_year),
   });
-
-  const fields = [
-    { key: "brand", label: "Brand" },
-    { key: "model", label: "Model" },
-    { key: "plate", label: "Plate Number" },
-    { key: "type", label: "Vehicle Type" },
-    { key: "title", label: "Type Title" },
-    { key: "capacity", label: "Capacity" },
-  ];
 
   const submit = (event) => {
     event.preventDefault();
-    onSave(form);
+    onSave({
+      license_plate: form.license_plate.trim().toUpperCase(),
+      color: form.color.trim(),
+      model_year: form.model_year ? Number(form.model_year) : null,
+    });
     onClose();
   };
 
@@ -215,18 +208,58 @@ function VehicleModal({ vehicle, onClose, onSave }) {
           </button>
         </div>
 
-        <div className="grid gap-4 px-6 py-6 sm:grid-cols-2">
-          {fields.map((field) => (
-            <label key={field.key} className="block">
-              <span className="text-[13px] font-semibold text-ink">{field.label}</span>
+        <div className="px-6 py-6">
+          <div className="mb-4 grid gap-3 rounded-xl bg-input p-3.5 text-xs sm:grid-cols-3">
+            <div>
+              <span className="block text-ink-muted">Brand</span>
+              <span className="font-semibold text-ink">{vehicle.brand}</span>
+            </div>
+            <div>
+              <span className="block text-ink-muted">Model</span>
+              <span className="font-semibold text-ink">{vehicle.model}</span>
+            </div>
+            <div>
+              <span className="block text-ink-muted">Vehicle Type</span>
+              <span className="font-semibold text-ink">{vehicle.type}</span>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Plate Number</span>
               <input
                 type="text"
-                value={form[field.key]}
-                onChange={(event) => setForm({ ...form, [field.key]: event.target.value })}
+                maxLength={20}
+                value={form.license_plate}
+                onChange={(event) => setForm({ ...form, license_plate: event.target.value })}
+                placeholder="e.g. LEA-2024"
                 className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
               />
             </label>
-          ))}
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Color</span>
+              <input
+                type="text"
+                maxLength={30}
+                value={form.color}
+                onChange={(event) => setForm({ ...form, color: event.target.value })}
+                placeholder="e.g. White"
+                className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[13px] font-semibold text-ink">Model Year</span>
+              <input
+                type="number"
+                min="1980"
+                max="2099"
+                value={form.model_year}
+                onChange={(event) => setForm({ ...form, model_year: event.target.value })}
+                placeholder="e.g. 2022"
+                className="mt-1.5 h-12 w-full rounded-xl border border-line bg-surface px-4 text-sm text-ink outline-none transition focus:border-brand"
+              />
+            </label>
+          </div>
         </div>
 
         <div className="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
@@ -289,6 +322,20 @@ export default function DriverDetail() {
   const [activeTab, setActiveTab] = useState("details");
   const [bookingTab, setBookingTab] = useState("cab");
   const [modal, setModal] = useState(null);
+  const [detailVehicles, setDetailVehicles] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .get(`/admin/drivers/${id}`)
+      .then((res) => {
+        if (alive && Array.isArray(res?.vehicles)) setDetailVehicles(res.vehicles);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
   const driverRides = useMemo(() => {
     if (!driver) return {};
@@ -363,7 +410,17 @@ export default function DriverDetail() {
   const cancelledPercent = totalRides ? (failedRides / totalRides) * 100 : 0;
 
   const activePlan = driver.subscription.status === "Active";
-  const vehicle = driver.vehicle;
+  const rawVehicle = detailVehicles.find((v) => v.is_active_vehicle) || detailVehicles[0] || null;
+  const vehicle = {
+    brand: rawVehicle?.brand_name || driver.vehicle?.brand || "—",
+    model: rawVehicle?.model_name || driver.vehicle?.model || "—",
+    type: rawVehicle?.vehicle_type_title || driver.vehicle?.type || "—",
+    typeCode: rawVehicle?.vehicle_type_code || "",
+    license_plate: rawVehicle?.license_plate || driver.vehicle?.plate || "—",
+    color: rawVehicle?.color || "—",
+    model_year: rawVehicle?.model_year || "—",
+    hasRecord: Boolean(rawVehicle),
+  };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
@@ -416,9 +473,11 @@ export default function DriverDetail() {
                 />
                 {driver.online ? "Online" : "Offline"}
               </span>
-              <span className="flex items-center gap-1.5 rounded-full bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
-                <Car size={12} /> {vehicle.plate}
-              </span>
+              {vehicle.license_plate && vehicle.license_plate !== "—" && (
+                <span className="flex items-center gap-1.5 rounded-full bg-input px-3 py-1 text-[12px] font-semibold text-ink-soft">
+                  <Car size={12} /> {vehicle.license_plate}
+                </span>
+              )}
             </div>
 
             <p className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-soft">
@@ -1051,15 +1110,17 @@ export default function DriverDetail() {
         <Card
           accent="bg-teal-text"
           title="Vehicle"
-          subtitle="Vehicle assigned to this driver — admin can correct type / make / model"
+          subtitle="Active vehicle registered by this driver via the fleet catalog"
           action={
-            <button
-              type="button"
-              onClick={() => setModal("vehicle")}
-              className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
-            >
-              <Pencil size={15} /> Edit vehicle
-            </button>
+            vehicle.hasRecord && (
+              <button
+                type="button"
+                onClick={() => setModal("vehicle")}
+                className="flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
+              >
+                <Pencil size={15} /> Edit vehicle
+              </button>
+            )
           }
         >
           <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl bg-gradient-to-br from-teal-text to-accent-teal p-5 text-white">
@@ -1068,22 +1129,27 @@ export default function DriverDetail() {
             </span>
             <div>
               <p className="text-lg font-bold">
-                {vehicle.brand} {vehicle.model}
+                {vehicle.hasRecord ? `${vehicle.brand} ${vehicle.model}` : "No vehicle registered yet"}
               </p>
-              <p className="text-[12.5px] text-white/80">{vehicle.type}</p>
+              <p className="text-[12.5px] text-white/80">
+                {vehicle.type}
+                {vehicle.typeCode ? ` (${vehicle.typeCode})` : ""}
+              </p>
             </div>
-            <span className="ml-auto rounded-xl bg-surface px-4 py-2 text-sm font-bold tracking-wide text-ink">
-              {vehicle.plate}
-            </span>
+            {vehicle.license_plate !== "—" && (
+              <span className="ml-auto rounded-xl bg-surface px-4 py-2 text-sm font-bold tracking-wide text-ink">
+                {vehicle.license_plate}
+              </span>
+            )}
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <InfoBox icon={Car} label="Brand" value={vehicle.brand} />
             <InfoBox icon={Package} label="Model" value={vehicle.model} />
-            <InfoBox icon={Receipt} label="Plate Number" value={vehicle.plate} />
+            <InfoBox icon={Receipt} label="Plate Number" value={vehicle.license_plate} />
             <InfoBox icon={Car} label="Vehicle Type" value={vehicle.type} />
-            <InfoBox icon={FileText} label="Type Title" value={vehicle.title} />
-            <InfoBox icon={Users} label="Capacity" value={vehicle.capacity} />
+            <InfoBox icon={FileText} label="Color" value={vehicle.color} />
+            <InfoBox icon={Calendar} label="Model Year" value={vehicle.model_year} />
           </div>
         </Card>
       )}
@@ -1171,7 +1237,16 @@ export default function DriverDetail() {
         <VehicleModal
           vehicle={vehicle}
           onClose={() => setModal(null)}
-          onSave={(values) => updateDriverVehicle(driver.id, values)}
+          onSave={async (values) => {
+            const res = await updateDriverVehicle(driver.id, values);
+            if (res?.ok && res.vehicle) {
+              setDetailVehicles((prev) =>
+                prev.map((v) =>
+                  v.is_active_vehicle ? { ...v, ...res.vehicle } : v
+                )
+              );
+            }
+          }}
         />
       )}
     </div>
