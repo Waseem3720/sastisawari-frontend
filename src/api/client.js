@@ -71,9 +71,61 @@ async function request(method, path, body) {
   return data;
 }
 
+function upload(path, file, { fields = {}, fieldName = "file", onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    Object.entries(fields).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        form.append(key, value);
+      }
+    });
+    form.append(fieldName, file);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${BASE_URL}${path}`, true);
+
+    const token = getToken();
+    if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+
+    if (typeof onProgress === "function") {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          onProgress(Math.round((event.loaded / event.total) * 100));
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        data = null;
+      }
+
+      if (xhr.status < 200 || xhr.status >= 300 || (data && data.success === false)) {
+        const message = data?.message || xhr.statusText || "Upload failed";
+        return reject(new ApiError(message, xhr.status));
+      }
+
+      if (data && data.success === true && Object.prototype.hasOwnProperty.call(data, "data")) {
+        return resolve(data.data);
+      }
+      return resolve(data);
+    };
+
+    xhr.onerror = () => reject(new ApiError("Server se connection nahi ho saka.", 0));
+    xhr.ontimeout = () => reject(new ApiError("Image upload timed out.", 0));
+    xhr.timeout = 120000;
+
+    xhr.send(form);
+  });
+}
+
 export const api = {
   get: (path) => request("GET", path),
   post: (path, body) => request("POST", path, body),
   put: (path, body) => request("PUT", path, body),
   delete: (path) => request("DELETE", path),
+  upload,
 };

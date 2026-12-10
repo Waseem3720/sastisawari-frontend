@@ -1,12 +1,28 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRemoteList } from "../api/collection.js";
+import { api } from "../api/client.js";
 import { confirmDelete } from "../store/confirmStore.js";
 import { Link } from "react-router-dom";
-import { Car, Pencil, Plus, Trash2, X, ClipboardList } from "lucide-react";
+import { Car, Loader2, Pencil, Plus, Trash2, Upload, X, ClipboardList } from "lucide-react";
 import Dropdown from "../components/Dropdown.jsx";
 import PageHero from "../components/PageHero.jsx";
 import { showToast } from "../store/toastStore.js";
 import { onboardingTypeOptions } from "../config/options.js";
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function validateOnboardingImage(file) {
+  if (!file) return "Please select an image file.";
+  const mime = String(file.type || "").toLowerCase();
+  if (!ALLOWED_IMAGE_TYPES.includes(mime)) {
+    return "Unsupported file type. Only JPEG, PNG, and WebP images are allowed.";
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return "File is too large. Maximum allowed size is 5 MB.";
+  }
+  return "";
+}
 
 const inputClass =
   "h-12 w-full rounded-xl border border-line bg-input px-4 text-sm text-ink outline-none transition focus:border-brand placeholder:text-ink-muted";
@@ -32,7 +48,24 @@ function StatusToggle({ checked, label, onChange }) {
   );
 }
 
-function OnboardingThumb({ className = "" }) {
+function OnboardingThumb({ src = "", alt = "OnBoarding", className = "" }) {
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
+
+  if (src && !broken) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        onError={() => setBroken(true)}
+        className={`rounded-lg border border-line object-cover ${className || "h-12 w-[68px]"}`}
+      />
+    );
+  }
+
   return (
     <span
       className={`grid place-items-center rounded-lg bg-brand-soft text-brand ${className || "h-12 w-[68px]"}`}
@@ -44,22 +77,82 @@ function OnboardingThumb({ className = "" }) {
 
 function OnboardingModal({ item, onClose, onSave }) {
   const isEdit = Boolean(item);
+  const fileInputRef = useRef(null);
 
   const [form, setForm] = useState({
     title: item?.title ?? "",
     description: item?.description ?? "",
     type: item?.type ?? "",
     status: item?.status ?? true,
+    image_url: item?.image_url ?? "",
   });
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewBroken, setPreviewBroken] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const activeImageSrc = previewUrl || form.image_url;
+
+  useEffect(() => {
+    setPreviewBroken(false);
+  }, [activeImageSrc]);
 
   const setField = (key) => (event) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const handleImageSelect = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const validationMessage = validateOnboardingImage(file);
+    if (validationMessage) {
+      setUploadError(validationMessage);
+      showToast(validationMessage, "error");
+      return;
+    }
+
+    const localObjectUrl = URL.createObjectURL(file);
+    setPreviewUrl(localObjectUrl);
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError("");
+    setError("");
+
+    try {
+      const uploaded = await api.upload("/admin/media/upload", file, {
+        fields: { kind: "onboarding" },
+        onProgress: setUploadProgress,
+      });
+      setForm((current) => ({ ...current, image_url: uploaded.url }));
+      setPreviewUrl("");
+      showToast("Onboarding image uploaded");
+    } catch (err) {
+      const message = err?.message || "Failed to upload onboarding image.";
+      setPreviewUrl("");
+      setUploadError(message);
+      showToast(message, "error");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const submit = (event) => {
     event.preventDefault();
     setError("");
 
+    if (uploading) {
+      setError("Please wait for the image upload to finish.");
+      return;
+    }
     if (!form.title.trim()) {
       setError("Title is required.");
       return;
@@ -78,6 +171,7 @@ function OnboardingModal({ item, onClose, onSave }) {
       description: form.description.trim(),
       type: form.type,
       status: form.status,
+      image_url: String(form.image_url || "").trim(),
     });
 
     showToast(isEdit ? "OnBoarding updated successfully" : "OnBoarding added successfully");
@@ -103,10 +197,61 @@ function OnboardingModal({ item, onClose, onSave }) {
         </div>
 
         <div className="px-6 py-6">
-          <div className="flex justify-center">
-            <div className="flex h-[150px] w-full max-w-[520px] items-center justify-center rounded-xl bg-input">
-              <Car size={58} className="text-accent-sky" />
+          <div className="flex flex-col items-center gap-3">
+            <div className="relative flex h-[170px] w-full max-w-[520px] items-center justify-center overflow-hidden rounded-xl border border-line bg-input">
+              {activeImageSrc && !previewBroken ? (
+                <img
+                  src={activeImageSrc}
+                  alt={form.title || "Onboarding slide preview"}
+                  onError={() => setPreviewBroken(true)}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <Car size={58} className="text-accent-sky" />
+              )}
+
+              {uploading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/45 px-6 text-white">
+                  <Loader2 size={24} className="animate-spin" />
+                  <span className="text-xs font-semibold">
+                    Uploading image… {uploadProgress}%
+                  </span>
+                  <div className="h-1.5 w-full max-w-[240px] overflow-hidden rounded-full bg-white/25">
+                    <div
+                      className="h-full bg-brand transition-all duration-150"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageSelect}
+                disabled={uploading}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-input px-4 text-xs font-semibold text-ink transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Upload size={15} />
+                {activeImageSrc ? "Replace Image" : "Upload Image"}
+              </button>
+              <span className="text-xs text-ink-muted">JPEG, PNG, or WebP (max 5 MB)</span>
+            </div>
+
+            {uploadError && (
+              <p className="w-full max-w-[520px] rounded-xl bg-red-bg px-4 py-2 text-center text-xs font-semibold text-red-text">
+                {uploadError}
+              </p>
+            )}
           </div>
 
           <div className="mt-6 space-y-4">
@@ -175,9 +320,10 @@ function OnboardingModal({ item, onClose, onSave }) {
           </button>
           <button
             type="submit"
-            className="h-11 rounded-xl bg-brand px-8 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark active:scale-95"
+            disabled={uploading}
+            className="h-11 rounded-xl bg-brand px-8 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isEdit ? "Edit" : "Save"}
+            {uploading ? "Uploading…" : isEdit ? "Edit" : "Save"}
           </button>
         </div>
       </form>
@@ -245,7 +391,7 @@ export default function Onboarding() {
               {items.map((item) => (
                 <tr key={item.id} className="transition hover:bg-hover">
                   <td className="border-b border-line-soft px-4 py-3">
-                    <OnboardingThumb />
+                    <OnboardingThumb src={item.image_url} alt={item.title} />
                   </td>
                   <td className="border-b border-line-soft px-4 py-3 font-semibold text-ink">
                     {item.title}
