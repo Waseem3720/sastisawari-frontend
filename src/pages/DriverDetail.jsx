@@ -11,10 +11,12 @@ import {
   CircleSlash,
   Clock,
   CreditCard,
+  ExternalLink,
   FileCheck2,
   FileText,
   Gift,
   Landmark,
+  Loader2,
   Mail,
   Package,
   Pencil,
@@ -28,9 +30,11 @@ import {
   Users,
   Wallet,
   X,
+  ZoomIn,
 } from "lucide-react";
 import { useDriversStore } from "../store/driverStore";
 import { api } from "../api/client.js";
+import { showToast } from "../store/toastStore.js";
 import EmptyPage from "./EmptyPage.jsx";
 import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
 import { formatRs } from "../utils/format.js";
@@ -107,6 +111,210 @@ const statusTone = (status) => {
   if (status === "Rejected" || status === "Expired") return "bg-red-bg text-red-text";
   return "bg-input text-ink-soft";
 };
+
+const DOCUMENT_TYPE_LABELS = {
+  cnic_front: "CNIC Front",
+  cnic_back: "CNIC Back",
+  license_front: "Driving License Front",
+  license_back: "Driving License Back",
+  registration_front: "Vehicle Registration Front",
+  registration_back: "Vehicle Registration Back",
+  police_certificate: "Police Clearance Certificate",
+  profile_photo: "Profile Photo",
+};
+
+function formatDocumentType(docType) {
+  const key = String(docType || "").trim().toLowerCase();
+  if (DOCUMENT_TYPE_LABELS[key]) return DOCUMENT_TYPE_LABELS[key];
+  if (!key) return "Document";
+  return key
+    .split("_")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+function normalizeDocStatus(doc) {
+  const raw = String(doc?.status || "").trim().toLowerCase();
+  if (raw === "approved" || raw === "verified") return "approved";
+  if (raw === "rejected") return "rejected";
+  if (raw === "pending") return "pending";
+  return doc?.verified ? "approved" : "pending";
+}
+
+function docStatusLabel(status) {
+  if (status === "approved") return "Approved";
+  if (status === "rejected") return "Rejected";
+  return "Pending";
+}
+
+function isPdfDocumentUrl(url) {
+  const raw = String(url || "").trim().toLowerCase();
+  if (!raw) return false;
+  const pathOnly = raw.split("?")[0];
+  return pathOnly.endsWith(".pdf") || raw.includes("/raw/upload/");
+}
+
+function formatDocumentDate(value) {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return String(value);
+  return parsed.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function DocumentPreviewTile({ url, label, isPdf, onPreview }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [url]);
+
+  if (!url) {
+    return (
+      <div className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-surface text-ink-muted">
+        <FileText size={26} />
+        <span className="text-xs font-medium">No file URL recorded</span>
+      </div>
+    );
+  }
+
+  if (isPdf) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-center transition hover:border-brand hover:bg-hover"
+      >
+        <span className="grid size-12 place-items-center rounded-xl bg-brand-soft text-brand">
+          <FileText size={24} />
+        </span>
+        <span className="text-xs font-bold uppercase tracking-wide text-ink">PDF Document</span>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">
+          Open PDF <ExternalLink size={13} />
+        </span>
+      </a>
+    );
+  }
+
+  if (imgFailed) {
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line bg-surface px-4 text-center transition hover:border-brand"
+      >
+        <FileText size={24} className="text-ink-muted" />
+        <span className="text-xs font-semibold text-ink-soft">Preview unavailable</span>
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand">
+          Open file <ExternalLink size={13} />
+        </span>
+      </a>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onPreview}
+      className="group relative block h-44 w-full overflow-hidden rounded-xl border border-line bg-surface text-left"
+    >
+      <img
+        src={url}
+        alt={label}
+        onError={() => setImgFailed(true)}
+        className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.03]"
+      />
+      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white">
+        <ZoomIn size={13} /> Preview
+      </span>
+    </button>
+  );
+}
+
+function DocumentRejectModal({ doc, onClose, onConfirm, busy }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+
+  const submit = (event) => {
+    event.preventDefault();
+    const trimmed = reason.trim();
+    if (!trimmed) {
+      setError("Please enter a rejection reason.");
+      return;
+    }
+    onConfirm(trimmed);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/45 p-4">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-[480px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <h3 className="text-lg font-bold text-ink">
+            Reject {formatDocumentType(doc?.document_type)}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="grid size-8 place-items-center rounded-lg text-ink-soft transition hover:bg-hover hover:text-ink"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className="px-6 py-5">
+          <label className="block text-sm font-semibold text-ink" htmlFor="doc-reject-reason">
+            Rejection Reason *
+          </label>
+          <textarea
+            id="doc-reject-reason"
+            rows={3}
+            autoFocus
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value);
+              if (error) setError("");
+            }}
+            placeholder="e.g. Photo is blurry or CNIC expiry date is unreadable"
+            className="mt-2 w-full rounded-xl border border-line bg-input px-4 py-3 text-sm text-ink outline-none transition focus:border-brand"
+          />
+          {error && (
+            <p className="mt-2 text-xs font-semibold text-red-text">{error}</p>
+          )}
+
+          <div className="mt-5 flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              className="h-10 rounded-xl bg-input px-4 text-sm font-semibold text-ink transition hover:bg-line"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="h-10 rounded-xl bg-brand px-5 text-sm font-semibold text-white shadow-md shadow-brand/25 transition hover:bg-brand-dark disabled:opacity-60"
+            >
+              {busy ? "Rejecting…" : "Reject Document"}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
 
 function AmountModal({ title, label, placeholder, submitLabel, onClose, onSubmit }) {
   const [value, setValue] = useState("");
@@ -323,18 +531,27 @@ function StatRing({ icon: Icon, value, label, progress, ring, text }) {
 export default function DriverDetail() {
   const { id } = useParams();
   const { drivers, topUpDriverWallet, updateDriverVehicle } = useDriversStore();
-  const driver = drivers.find((item) => item.id === id);
+  const storeDriver = drivers.find((item) => item.id === id);
 
   const [activeTab, setActiveTab] = useState("details");
   const [bookingTab, setBookingTab] = useState("cab");
   const [modal, setModal] = useState(null);
+  const [detailDriver, setDetailDriver] = useState(null);
   const [vehicleRow, setVehicleRow] = useState(null);
   const [vehicleLoading, setVehicleLoading] = useState(true);
+  const [documentRows, setDocumentRows] = useState([]);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
+  const [documentsError, setDocumentsError] = useState("");
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [verifyingDocId, setVerifyingDocId] = useState(null);
 
-  /* GET /admin/drivers/:id — list response mein vehicle khaali hota hai, is liye detail se hydrate. */
+  /* GET /admin/drivers/:id — hydrate vehicle, KYC documents, and driver fallback. */
   useEffect(() => {
     let alive = true;
     setVehicleLoading(true);
+    setDocumentsLoading(true);
+    setDocumentsError("");
 
     api
       .get(`/admin/drivers/${id}`)
@@ -343,18 +560,50 @@ export default function DriverDetail() {
         const rows = Array.isArray(response?.vehicles) ? response.vehicles : [];
         const active = rows.find((row) => row.is_active_vehicle) ?? rows[0] ?? null;
         setVehicleRow(active);
+        setDocumentRows(Array.isArray(response?.documents) ? response.documents : []);
+        if (response?.driver) {
+          const d = response.driver;
+          const statusStr = String(d.approval_status || "pending");
+          setDetailDriver({
+            ...d,
+            name: d.full_name || "Unnamed Driver",
+            phone: d.phone_number || "—",
+            email: d.email || "—",
+            image: d.avatar_url || "",
+            gender: d.gender || "—",
+            online: Boolean(d.is_online),
+            verified: Boolean(d.is_driver_verified),
+            active: true,
+            status: statusStr.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+            rating: Number(d.rating_avg || 0),
+            rides: d.total_trips_completed || 0,
+            earnings: 0,
+            walletBalance: 0,
+            memberSince: d.created_at,
+            loginType: "OTP",
+            subscription: { status: "Inactive", planName: "—", start: "—", end: "—", amount: 0 },
+          });
+        }
       })
-      .catch(() => {
-        if (alive) setVehicleRow(null);
+      .catch((err) => {
+        if (!alive) return;
+        setVehicleRow(null);
+        setDocumentRows([]);
+        setDocumentsError(err?.message || "Failed to load driver details.");
       })
       .finally(() => {
-        if (alive) setVehicleLoading(false);
+        if (alive) {
+          setVehicleLoading(false);
+          setDocumentsLoading(false);
+        }
       });
 
     return () => {
       alive = false;
     };
   }, [id]);
+
+  const driver = storeDriver ?? detailDriver;
 
   const driverRides = useMemo(() => {
     if (!driver) return {};
@@ -400,6 +649,13 @@ export default function DriverDetail() {
 
   const incentiveTotal = incentiveTree.reduce((sum, node) => sum + node.total, 0);
 
+  if (!driver && documentsLoading) {
+    return (
+      <div className="flex items-center justify-center gap-2 p-12 text-sm text-ink-muted">
+        <Loader2 size={18} className="animate-spin" /> Loading driver details…
+      </div>
+    );
+  }
   if (!driver) return <EmptyPage title="Driver not found" section="404" />;
 
   const walletTx = driver.walletTx ?? [];
@@ -419,8 +675,36 @@ export default function DriverDetail() {
   const approvedCount = withdrawals.filter((item) => item.status === "Approved").length;
   const rejectedCount = withdrawals.filter((item) => item.status === "Rejected").length;
 
-  const documents = driver.documents ?? [];
-  const verifiedDocs = documents.filter((doc) => doc.verified).length;
+  const documents = documentRows;
+  const approvedDocs = documents.filter((doc) => normalizeDocStatus(doc) === "approved").length;
+  const pendingDocs = documents.filter((doc) => normalizeDocStatus(doc) === "pending").length;
+  const rejectedDocs = documents.filter((doc) => normalizeDocStatus(doc) === "rejected").length;
+
+  const verifySingleDocument = async (doc, status, rejectionReason = "") => {
+    if (!doc?.id) return;
+    setVerifyingDocId(doc.id);
+    try {
+      const updated = await api.post(`/admin/drivers/${id}/documents/${doc.id}/verify`, {
+        status,
+        ...(status === "rejected" ? { rejection_reason: rejectionReason } : {}),
+      });
+      if (updated) {
+        setDocumentRows((current) =>
+          current.map((row) => (row.id === doc.id ? { ...row, ...updated } : row))
+        );
+      }
+      showToast(
+        status === "approved"
+          ? `${formatDocumentType(doc.document_type)} approved`
+          : `${formatDocumentType(doc.document_type)} rejected`
+      );
+      setRejectTarget(null);
+    } catch (err) {
+      showToast(err?.message || "Failed to update document status", "error");
+    } finally {
+      setVerifyingDocId(null);
+    }
+  };
 
   const failedRides = Object.values(driverRides)
     .flat()
@@ -879,7 +1163,7 @@ export default function DriverDetail() {
         <Card
           accent="bg-blue-text"
           title="Documents"
-          subtitle="Verification summary — verify each document here"
+          subtitle="Uploaded KYC documents — preview images, open PDFs, and verify each document"
         >
           <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border border-blue-bg bg-blue-bg/40 p-5">
             <span className="grid size-12 place-items-center rounded-xl bg-blue-bg text-blue-text">
@@ -890,14 +1174,19 @@ export default function DriverDetail() {
                 Verification Summary
               </p>
               <p className="text-lg font-bold text-ink">
-                {documents.length === 0 ? "No documents" : `${verifiedDocs} of ${documents.length} verified`}
+                {documentsLoading
+                  ? "Loading documents…"
+                  : documents.length === 0
+                    ? "No documents uploaded"
+                    : `${approvedDocs} of ${documents.length} approved`}
               </p>
             </div>
             <div className="ml-auto flex items-center gap-6">
               {[
                 { label: "Total", value: documents.length },
-                { label: "Verified", value: verifiedDocs, tone: "text-green-text" },
-                { label: "Pending", value: documents.length - verifiedDocs, tone: "text-amber-text" },
+                { label: "Approved", value: approvedDocs, tone: "text-green-text" },
+                { label: "Pending", value: pendingDocs, tone: "text-amber-text" },
+                { label: "Rejected", value: rejectedDocs, tone: "text-red-text" },
               ].map((item) => (
                 <div key={item.label} className="text-center">
                   <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
@@ -909,32 +1198,110 @@ export default function DriverDetail() {
             </div>
           </div>
 
-          <ul className="mt-4 space-y-2">
-            {documents.map((doc) => (
-              <li
-                key={doc.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
-              >
-                <span className="flex items-center gap-2.5 font-semibold text-ink">
-                  <span className="grid size-8 place-items-center rounded-lg bg-surface text-brand">
-                    <FileText size={15} />
-                  </span>
-                  <span>
-                    {doc.label}
-                    <span className="block text-[12px] font-normal text-ink-muted">{doc.number}</span>
-                  </span>
-                </span>
-                <span className="text-[12.5px] text-ink-muted">{doc.uploadedAt}</span>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${
-                    doc.verified ? "bg-green-bg text-green-text" : "bg-amber-bg text-amber-text"
-                  }`}
-                >
-                  {doc.verified ? "Verified" : "Pending"}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {documentsLoading && (
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-input px-4 py-8 text-sm text-ink-muted">
+              <Loader2 size={18} className="animate-spin" /> Loading driver KYC documents…
+            </div>
+          )}
+
+          {!documentsLoading && documentsError && (
+            <p className="mt-5 rounded-xl bg-red-bg px-4 py-3 text-sm font-semibold text-red-text">
+              {documentsError}
+            </p>
+          )}
+
+          {!documentsLoading && !documentsError && documents.length === 0 && (
+            <div className="mt-5 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line px-4 py-10 text-center">
+              <FileText size={26} className="text-ink-muted" />
+              <p className="text-sm text-ink-muted">
+                No KYC documents have been submitted for this driver yet.
+              </p>
+            </div>
+          )}
+
+          {!documentsLoading && !documentsError && documents.length > 0 && (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {documents.map((doc) => {
+                const status = normalizeDocStatus(doc);
+                const statusLabel = docStatusLabel(status);
+                const docLabel = formatDocumentType(doc.document_type);
+                const isPdf = isPdfDocumentUrl(doc.document_url);
+                const isBusy = verifyingDocId === doc.id;
+
+                return (
+                  <div
+                    key={doc.id || doc.document_type}
+                    className="flex flex-col gap-3 rounded-2xl border border-line bg-input p-4 transition hover:border-brand/40"
+                  >
+                    <DocumentPreviewTile
+                      url={doc.document_url}
+                      label={docLabel}
+                      isPdf={isPdf}
+                      onPreview={() => setPreviewDoc({ ...doc, label: docLabel })}
+                    />
+
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-ink">{docLabel}</p>
+                        <p className="font-mono text-[11.5px] text-ink-muted">{doc.document_type}</p>
+                      </div>
+                      <span
+                        className={`flex-none rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${statusTone(
+                          statusLabel
+                        )}`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 text-[12px] text-ink-muted">
+                      <p>Uploaded: {formatDocumentDate(doc.updated_at || doc.created_at)}</p>
+                      {doc.expiry_date && <p>Expiry: {String(doc.expiry_date).slice(0, 10)}</p>}
+                      {doc.rejection_reason && (
+                        <p className="font-medium text-red-text">Reason: {doc.rejection_reason}</p>
+                      )}
+                    </div>
+
+                    <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
+                      {doc.document_url && (
+                        <a
+                          href={doc.document_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink transition hover:border-brand hover:text-brand"
+                        >
+                          <ExternalLink size={13} /> {isPdf ? "Open PDF" : "Open File"}
+                        </a>
+                      )}
+
+                      <div className="ml-auto flex items-center gap-2">
+                        {status !== "approved" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => verifySingleDocument(doc, "approved")}
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-green-bg px-3 text-xs font-semibold text-green-text transition hover:opacity-85 disabled:opacity-50"
+                          >
+                            <Check size={14} /> {isBusy ? "Saving…" : "Approve"}
+                          </button>
+                        )}
+                        {status !== "rejected" && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setRejectTarget(doc)}
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-red-bg px-3 text-xs font-semibold text-red-text transition hover:opacity-85 disabled:opacity-50"
+                          >
+                            <X size={14} /> Reject
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Card>
       )}
 
@@ -1286,6 +1653,61 @@ export default function DriverDetail() {
               }
             });
           }}
+        />
+      )}
+
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 grid animate-fade-in place-items-center bg-black/70 p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="w-full max-w-[820px] animate-pop overflow-hidden rounded-2xl bg-surface shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-line px-6 py-4">
+              <div>
+                <h3 className="text-lg font-bold text-ink">{previewDoc.label}</h3>
+                <p className="font-mono text-xs text-ink-muted">{previewDoc.document_type}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {previewDoc.document_url && (
+                  <a
+                    href={previewDoc.document_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-input px-3 text-xs font-semibold text-ink transition hover:border-brand hover:text-brand"
+                  >
+                    <ExternalLink size={14} /> Open Original
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  aria-label="Close"
+                  className="grid size-8 place-items-center rounded-lg text-ink-soft transition hover:bg-hover hover:text-ink"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+            <div className="flex max-h-[75vh] items-center justify-center bg-black/5 p-4">
+              <img
+                src={previewDoc.document_url}
+                alt={previewDoc.label}
+                className="max-h-[68vh] max-w-full rounded-xl object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rejectTarget && (
+        <DocumentRejectModal
+          doc={rejectTarget}
+          busy={verifyingDocId === rejectTarget.id}
+          onClose={() => setRejectTarget(null)}
+          onConfirm={(reason) => verifySingleDocument(rejectTarget, "rejected", reason)}
         />
       )}
     </div>
