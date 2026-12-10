@@ -40,21 +40,27 @@ export function topUpWallet(id, amount) {
   return customerAction(id, "POST", "/wallet/topup", { amount: value });
 }
 
-export function addLoyaltyPoints(id, points) {
+export async function addLoyaltyPoints(id, points) {
   const value = Math.floor(Number(points));
   if (!Number.isFinite(value) || value <= 0) {
-    return Promise.resolve({ ok: false, message: "Enter a valid number of points." });
+    return { ok: false, message: "Enter a valid number of points." };
   }
-  return customerAction(id, "POST", "/points/add", { points: value });
+  const result = await customerAction(id, "POST", "/points/add", { points: value });
+  // The server returns only the added amount, so refetch the list to show the new balance.
+  if (result.ok) col.load();
+  return result;
 }
 
 /** Points conversion rules (minimum, rate) server settings se validate karta hai. */
-export function convertPoints(id, points) {
+export async function convertPoints(id, points) {
   const value = Math.floor(Number(points));
   if (!Number.isFinite(value) || value <= 0) {
-    return Promise.resolve({ ok: false, message: "Enter a valid number of points." });
+    return { ok: false, message: "Enter a valid number of points." };
   }
-  return customerAction(id, "POST", "/points/convert", { points: value });
+  const result = await customerAction(id, "POST", "/points/convert", { points: value });
+  // Points and wallet both change, so refetch the list to show both new values.
+  if (result.ok) col.load();
+  return result;
 }
 
 export function changeCustomerPassword(id, currentPassword, nextPassword) {

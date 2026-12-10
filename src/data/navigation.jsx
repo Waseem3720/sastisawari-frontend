@@ -48,6 +48,7 @@ export const navigation = [
           { label: "Rental History", path: "/booking-history/rental" },
         ],
       },
+      { label: "Ride Settlements", path: "/settlements", icon: ClipboardList },
     ],
   },
   {

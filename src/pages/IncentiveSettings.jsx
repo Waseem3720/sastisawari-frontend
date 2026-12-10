@@ -32,7 +32,7 @@ export default function IncentiveSettings() {
     let alive = true;
     loadSettings(STORAGE_KEY, defaultSettings)
       .then((data) => alive && setSettings(data))
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       alive = false;
     };
@@ -42,8 +42,23 @@ export default function IncentiveSettings() {
     setSettings((current) => ({ ...current, [key]: event.target.value }));
 
   const save = async () => {
+    const rawThreshold = settings.negativeThreshold;
+    const isBlank = typeof rawThreshold === "string" && rawThreshold.trim() === "";
+    const parsedThreshold = (
+      rawThreshold === null ||
+      rawThreshold === undefined ||
+      typeof rawThreshold === "boolean" ||
+      isBlank
+    ) ? NaN : Number(rawThreshold);
+    if (!Number.isFinite(parsedThreshold) || parsedThreshold < 0) {
+      showToast("Negative Wallet Threshold must be a valid non-negative number", "error");
+      return;
+    }
+
     try {
-      await saveSettings(STORAGE_KEY, settings);
+      const payload = { ...settings, negativeThreshold: parsedThreshold };
+      await saveSettings(STORAGE_KEY, payload);
+      setSettings(payload);
       showToast("Incentive settings saved");
     } catch (error) {
       showToast(error.message, "error");
@@ -89,14 +104,12 @@ export default function IncentiveSettings() {
             onClick={() =>
               setSettings((current) => ({ ...current, enabled: !current.enabled }))
             }
-            className={`relative inline-flex h-8 w-14 flex-none items-center rounded-full px-1 transition-colors duration-300 ${
-              settings.enabled ? "bg-brand" : "bg-line"
-            }`}
+            className={`relative inline-flex h-8 w-14 flex-none items-center rounded-full px-1 transition-colors duration-300 ${settings.enabled ? "bg-brand" : "bg-line"
+              }`}
           >
             <span
-              className={`block size-6 rounded-full bg-surface shadow-sm transition-transform duration-300 ${
-                settings.enabled ? "translate-x-6" : "translate-x-0"
-              }`}
+              className={`block size-6 rounded-full bg-surface shadow-sm transition-transform duration-300 ${settings.enabled ? "translate-x-6" : "translate-x-0"
+                }`}
             />
           </button>
         </div>

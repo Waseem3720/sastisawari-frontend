@@ -8,6 +8,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard.jsx"));
 const EmptyPage = lazy(() => import("./pages/EmptyPage.jsx"));
 const BookingHistory = lazy(() => import("./pages/BookingHistory.jsx"));
 const BookingDetail = lazy(() => import("./pages/BookingDetail.jsx"));
+const RideSettlements = lazy(() => import("./pages/RideSettlements.jsx"));
 const Customers = lazy(() => import("./pages/Customers.jsx"));
 const CustomerDetail = lazy(() => import("./pages/CustomerDetail.jsx"));
 const CustomerEdit = lazy(() => import("./pages/CustomerEdit.jsx"));
@@ -68,6 +69,7 @@ import { allPages } from "./data/navigation.jsx";
 import { useAuthStore } from "./store/authStore.js";
 
 const handledPaths = [
+  "/settlements",
   "/customers",
   "/drivers/all",
   "/drivers/approved",
@@ -155,6 +157,7 @@ export default function App() {
 
           <Route path="/booking-history/:type" element={<BookingHistory />} />
           <Route path="/booking-history/:type/:orderId" element={<BookingDetail />} />
+          <Route path="/settlements" element={<RideSettlements />} />
 
           <Route path="/customers" element={<Customers />} />
           <Route path="/customers/:id" element={<CustomerDetail />} />

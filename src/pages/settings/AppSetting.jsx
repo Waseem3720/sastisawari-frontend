@@ -31,6 +31,8 @@ const defaults = {
   referCredit: 0,
   minDeposit: 0,
   minWithdrawal: 0,
+  driverNegativeThreshold: 1000,
+  passengerNegativeThreshold: 0,
   pointPerRide: 0,
   conversionRate: 0,
   minRedeemable: 0,
@@ -164,6 +166,12 @@ export default function AppSetting() {
           ...current,
           ...(fin.min_deposit_amount != null && { minDeposit: Number(fin.min_deposit_amount) }),
           ...(fin.min_withdrawal_amount != null && { minWithdrawal: Number(fin.min_withdrawal_amount) }),
+          ...(fin.driver_negative_threshold != null && {
+            driverNegativeThreshold: Number(fin.driver_negative_threshold),
+          }),
+          ...(fin.passenger_negative_threshold != null && {
+            passengerNegativeThreshold: Number(fin.passenger_negative_threshold),
+          }),
           ...(fin.loyalty_points_per_ride != null && { pointPerRide: Number(fin.loyalty_points_per_ride) }),
           ...(fin.loyalty_conversion_rate != null && { conversionRate: Number(fin.loyalty_conversion_rate) }),
           ...(fin.min_redeemable_points != null && { minRedeemable: Number(fin.min_redeemable_points) }),
@@ -177,12 +185,26 @@ export default function AppSetting() {
   }, [setValues]);
 
   const handleSave = async () => {
+    const isValidNonNeg = (raw) =>
+      raw !== "" && raw !== null && raw !== undefined && Number.isFinite(Number(raw)) && Number(raw) >= 0;
+
+    if (!isValidNonNeg(values.driverNegativeThreshold)) {
+      showToast("Driver Negative Wallet Threshold must be a finite non-negative number.", "error");
+      return;
+    }
+    if (!isValidNonNeg(values.passengerNegativeThreshold)) {
+      showToast("Passenger Negative Wallet Threshold must be a finite non-negative number.", "error");
+      return;
+    }
+
     try {
       await Promise.all([
         saveSettings(STORAGE_KEY, values),
         api.put("/admin/settings/financial", {
           min_deposit_amount: Number(values.minDeposit),
           min_withdrawal_amount: Number(values.minWithdrawal),
+          driver_negative_threshold: Number(values.driverNegativeThreshold),
+          passenger_negative_threshold: Number(values.passengerNegativeThreshold),
           loyalty_points_per_ride: Number(values.pointPerRide),
           loyalty_conversion_rate: Number(values.conversionRate),
           min_redeemable_points: Number(values.minRedeemable),
@@ -287,7 +309,7 @@ export default function AppSetting() {
       <CollapsibleSection
         icon={Wallet}
         title="Wallet Settings"
-        summary={`Deposit ${money(values.minDeposit)} · Withdrawal ${money(values.minWithdrawal)}`}
+        summary={`Deposit ${money(values.minDeposit)} · Withdrawal ${money(values.minWithdrawal)} · Driver Overdraft ${money(values.driverNegativeThreshold)} · Passenger Overdraft ${money(values.passengerNegativeThreshold)}`}
       >
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
@@ -310,6 +332,34 @@ export default function AppSetting() {
               value={values.minWithdrawal}
               onChange={update("minWithdrawal")}
               ariaLabel="Minimum wallet amount to withdrawal"
+            />
+          </div>
+          <div>
+            <FieldLabel info="Maximum allowed negative wallet balance for approved drivers.">
+              Driver Negative Wallet Threshold
+            </FieldLabel>
+            <SettingInput
+              prefix="Rs"
+              type="number"
+              min="0"
+              step="0.01"
+              value={values.driverNegativeThreshold}
+              onChange={update("driverNegativeThreshold")}
+              ariaLabel="Driver Negative Wallet Threshold"
+            />
+          </div>
+          <div>
+            <FieldLabel info="Maximum allowed negative wallet balance for passengers and unverified drivers.">
+              Passenger Negative Wallet Threshold
+            </FieldLabel>
+            <SettingInput
+              prefix="Rs"
+              type="number"
+              min="0"
+              step="0.01"
+              value={values.passengerNegativeThreshold}
+              onChange={update("passengerNegativeThreshold")}
+              ariaLabel="Passenger Negative Wallet Threshold"
             />
           </div>
         </div>

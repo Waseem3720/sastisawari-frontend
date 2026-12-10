@@ -58,7 +58,6 @@ export default function SubscriptionBusinessModel() {
       await Promise.all([
         saveSettings(STORAGE_KEY, values),
         api.put("/admin/settings/financial", {
-          business_model: "subscription_only",
           cancellation_charge_type: values.chargeType === "Percentage" ? "percentage" : "fix",
           cancellation_charge_value: Number(values.charge),
           cancellation_charge_status: values.chargeStatus === "Active",
@@ -79,8 +78,11 @@ export default function SubscriptionBusinessModel() {
         <div className="min-w-0">
           <p className="text-[15px] font-bold text-brand">Subscription-only Business Model</p>
           <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-            Per-ride admin commission is disabled. Drivers earn through subscription plans only —
-            configure plans under Subscription Plans.
+            Driver payments use subscriptions only. SastiSawari does not charge per-ride commission.
+            Drivers earn through subscription plans — configure plans under Subscription Plans.
+          </p>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+            This model is fixed. The dashboard cannot select the commission or hybrid model.
           </p>
         </div>
       </div>
