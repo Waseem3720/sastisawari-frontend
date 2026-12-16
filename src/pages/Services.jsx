@@ -392,6 +392,33 @@ export default function Services() {
                 </Link>
               )}
 
+              {(service.id === "svc-parcel" || service.service_key === "svc-parcel") && (
+                <Link
+                  to="/services/parcel"
+                  className="rounded-xl bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand transition hover:bg-brand/15"
+                >
+                  Parcel Config
+                </Link>
+              )}
+
+              {(service.id === "svc-rental" || service.service_key === "svc-rental") && (
+                <Link
+                  to="/services/rental"
+                  className="rounded-xl bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand transition hover:bg-brand/15"
+                >
+                  Rental Config
+                </Link>
+              )}
+
+              {(service.id === "svc-freight" || service.service_key === "svc-freight") && (
+                <Link
+                  to="/services/freight"
+                  className="rounded-xl bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand transition hover:bg-brand/15"
+                >
+                  Freight Config
+                </Link>
+              )}
+
               {serviceHistoryPath[service.id] && (
                 <Link
                   to={serviceHistoryPath[service.id]}

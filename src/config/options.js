@@ -45,18 +45,20 @@ export const cityToCityVehicleTypes = ["Car", "Premium"];
 
 export const courierVehicleTypes = ["Bike", "Car"];
 
-export const freightVehicleTypes = ["Closed Body Truck", "Rickshaw", "Small Truck", "Large Truck"];
-
-export const freightVehicleCharges = {
-  "Closed Body Truck": 3500,
-  Rickshaw: 1500,
-  "Small Truck": 2500,
-  "Large Truck": 5000,
-};
+export const freightVehicleTypes = [
+  "Freight Rickshaw (XS)",
+  "Small Pickup (S)",
+  "Medium Truck (M)",
+  "Large Truck (L)",
+  "Closed Body Truck",
+];
 
 export const freightLoaders = [
-  { name: "One Loader", persons: 1, charge: 500 },
-  { name: "Two Loaders", persons: 2, charge: 900 },
+  { name: "0 Loaders", persons: 0 },
+  { name: "1 Loader", persons: 1 },
+  { name: "2 Loaders", persons: 2 },
+  { name: "3 Loaders", persons: 3 },
+  { name: "4 Loaders", persons: 4 },
 ];
 
 export const rentalBookingVehicleTypes = ["Rikshaw", "Car", "Premium"];
@@ -86,12 +88,29 @@ export const cityColumns = [
   { key: "total", label: "Total", type: "total" },
 ];
 
+export const parcelColumns = [
+  { key: "orderId", label: "Order Id", type: "id" },
+  { key: "customer", label: "Sender / Customer" },
+  { key: "receiverName", label: "Receiver" },
+  { key: "vehicle", label: "Vehicle Type", type: "chip" },
+  { key: "weightTier", label: "Weight Tier", type: "chip" },
+  { key: "deliveryStatus", label: "Delivery Status", type: "chip" },
+  { key: "payerLabel", label: "Payer", type: "chip" },
+  { key: "driver", label: "Driver" },
+  { key: "date", label: "Booking Date", type: "date" },
+  { key: "rideStatus", label: "Ride Status", type: "status" },
+  { key: "paymentStatus", label: "Payment Status", type: "payment" },
+  { key: "total", label: "Total", type: "total" },
+];
+
 export const freightColumns = [
   { key: "orderId", label: "Order Id", type: "id" },
-  { key: "customer", label: "Customer Name" },
-  { key: "vehicle", label: "Vehicle Type", type: "chip" },
-  { key: "vehicleCharge", label: "Vehicle Charges", type: "chip" },
-  { key: "loaders", label: "Loaders (Persons)", type: "chip" },
+  { key: "customer", label: "Customer / Sender" },
+  { key: "vehicle", label: "Vehicle Category", type: "chip" },
+  { key: "weightKg", label: "Weight (kg)", type: "chip" },
+  { key: "loaders", label: "Loaders", type: "chip" },
+  { key: "freightStatus", label: "Freight Status", type: "chip" },
+  { key: "payerLabel", label: "Payer", type: "chip" },
   { key: "driver", label: "Driver" },
   { key: "pickup", label: "Pickup Location" },
   { key: "drop", label: "Destination" },
@@ -135,45 +154,63 @@ export const bookingDetailConfig = {
   },
   freight: {
     label: "Freight Detail",
-    infoTitle: "Freight Information",
-    paymentType: "Cash",
+    infoTitle: "Freight & Cargo Information",
     infoRows: [
-      { key: "vehicle", label: "Vehicle Type", field: "vehicle" },
-      { key: "vehicleCharge", label: "Vehicle Charges", field: "vehicleCharge" },
+      { key: "vehicle", label: "Vehicle Category", field: "vehicle" },
+      { key: "vehicleCharge", label: "Vehicle Base Charge", field: "vehicleCharge" },
       { key: "loaders", label: "Loaders (Persons)", field: "loaders" },
       { key: "loaderCharge", label: "Loader Charges", field: "loaderCharge" },
-      { key: "cargo", label: "Cargo / Goods", field: "cargo" },
-      { key: "pickupTime", label: "Pickup Time", value: "10–20 Minutes" },
-      { key: "paytype", label: "Payment Type", value: "Cash" },
+      { key: "weightKg", label: "Cargo Weight", field: "weightKg" },
+      { key: "dimension", label: "Dimensions (cm)", field: "dimension" },
+      { key: "cargo", label: "Cargo Description", field: "cargo" },
+      { key: "cargoType", label: "Cargo Type / Body", field: "cargoTypeLabel" },
+      { key: "pickupUrgency", label: "Pickup Urgency / Schedule", field: "pickupUrgency" },
+      { key: "deliveryStatus", label: "Freight Status", field: "freightStatus" },
+      { key: "payer", label: "Payment Responsibility", field: "payerLabel" },
+      { key: "paytype", label: "Payment Method", field: "paymentMethod" },
       { key: "paystatus", label: "Payment Status", status: true },
+      { key: "zone", label: "Pickup Zone", field: "zoneName" },
+      { key: "pricingSource", label: "Pricing Source", field: "pricingSource" },
     ],
   },
   parcel: {
     label: "Courier Detail",
-    infoTitle: "Courier Information",
-    paymentType: "Cash",
+    infoTitle: "Courier & Parcel Information",
     infoRows: [
       { key: "vehicle", label: "Vehicle Type", field: "vehicle" },
-      { key: "paytype", label: "Payment Type", value: "Cash" },
+      { key: "paytype", label: "Payment Method", field: "paymentMethod" },
+      { key: "payer", label: "Payment Responsibility", field: "payerLabel" },
       { key: "paystatus", label: "Payment Status", status: true },
-      { key: "weight", label: "Weight", value: "15" },
-      { key: "dimension", label: "Dimension", value: "50" },
+      { key: "deliveryMode", label: "Delivery Mode", field: "deliveryMode" },
+      { key: "weight", label: "Weight Tier", field: "weight" },
+      { key: "weightKg", label: "Actual Weight", field: "weightKg" },
+      { key: "dimension", label: "Dimensions (cm)", field: "dimension" },
+      { key: "itemCategory", label: "Item Category", field: "itemCategory" },
+      { key: "fragileInfo", label: "Fragile / Insurance", field: "fragileInfo" },
+      { key: "deliveryStatus", label: "Delivery Status", field: "deliveryStatus" },
+      { key: "attempts", label: "Delivery Attempts", field: "deliveryAttempts" },
+      { key: "zone", label: "Pickup Zone", field: "zoneName" },
+      { key: "pricingSource", label: "Pricing Source", field: "pricingSource" },
     ],
   },
   rental: {
     label: "Rental Ride Details",
-    infoTitle: "Ride Information",
-    paymentType: "Cash",
+    infoTitle: "Rental Package & Schedule",
     showDrop: false,
     pickedUp: true,
-    heroTile: { label: "Package Hours", field: "includedHours", icon: "clock" },
+    heroTile: { label: "Booked Hours", field: "includedHours", icon: "clock" },
     infoRows: [
       { key: "vehicle", label: "Vehicle Type", field: "vehicle" },
-      { key: "paytype", label: "Payment Type", value: "Cash" },
+      { key: "paytype", label: "Payment Method", field: "paymentMethod" },
       { key: "paystatus", label: "Payment Status", status: true },
       { key: "package", label: "Package", field: "package" },
-      { key: "hours", label: "Included Hours", field: "includedHours" },
+      { key: "driverMode", label: "Driver Option", field: "rentalDriverMode" },
+      { key: "scheduledPickup", label: "Scheduled Pickup", field: "scheduledPickup" },
+      { key: "hours", label: "Booked / Included Hours", field: "includedHours" },
       { key: "distance2", label: "Included Distance", field: "includedDistance" },
+      { key: "extraHourFare", label: "Extra Hour Rate", field: "extraHourFare" },
+      { key: "extraKmFare", label: "Extra Km Rate", field: "extraKmFare" },
+      { key: "overtimeInfo", label: "Overtime & Extra KM", field: "overtimeInfo" },
     ],
   },
 };
@@ -199,7 +236,7 @@ export const driverSearchBy = ["Name", "Email", "Phone"];
 
 export const dispatchTimeFilters = ["Today", "This Week", "All Time"];
 
-export const dispatchTypeFilters = ["All Types", "Cab", "Parcel", "City to City", "Rental"];
+export const dispatchTypeFilters = ["All Types", "Cab", "Parcel", "Freight", "City to City", "Rental"];
 
 export const dispatchStatusFilters = [
   "All Status",
@@ -225,6 +262,7 @@ export const roleModules = [
   "Cab Booking History",
   "Inter City Ride History",
   "Parcel Ride History",
+  "Freight Ride History",
   "Rental Ride History",
   "Rental Packages",
   "Zone",
@@ -272,6 +310,8 @@ export const rentalColumns = [
   { key: "vehicle", label: "Vehicle Type", type: "chip" },
   { key: "capacity", label: "Capacity", type: "chip" },
   { key: "package", label: "Rental Package" },
+  { key: "driverMode", label: "Driver Option", type: "chip" },
+  { key: "driver", label: "Driver" },
   { key: "date", label: "Booking Date", type: "date" },
   { key: "rideStatus", label: "Ride Status", type: "status" },
   { key: "paymentStatus", label: "Payment Status", type: "payment" },
@@ -285,7 +325,7 @@ export const rentalColumns = [
 export const bookingHistoryConfig = {
   cab: { title: "Cab Bookings", columns: cabColumns, rows: [] },
   "city-to-city": { title: "City to City History", columns: cityColumns, rows: [] },
-  parcel: { title: "Courier History", columns: bookingColumns, rows: [] },
+  parcel: { title: "Courier History", columns: parcelColumns, rows: [] },
   freight: { title: "Freight History", columns: freightColumns, rows: [] },
   rental: { title: "Rental Rides", columns: rentalColumns, rows: [] },
 };

@@ -31,6 +31,11 @@ const ALL_DRIVER = "All Driver";
 
 const ALL = "All";
 
+const parcelWeightTierOptions = ["small_5kg", "medium_15kg", "large_20kg", "heavy_30kg"];
+const parcelPayerOptions = ["Sender Pays", "Receiver Pays (COD)"];
+const rentalDriverModeOptions = ["With Driver", "Self-Drive"];
+const freightPayerOptions = ["Sender Pays", "Receiver Pays (COD)"];
+
 /** Vehicle options static config se (API aane tak). */
 const vehicleOptionsFor = (key) => bookingVehicleOptionsByType[key] ?? [];
 
@@ -42,23 +47,38 @@ const extraFilterConfig = {
     { key: "rideType", label: "Ride Type", options: () => cityToCityRideTypes },
     { key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("city-to-city") },
   ],
-  parcel: [{ key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("parcel") }],
-  freight: [
-    { key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("freight") },
-    { key: "loaders", label: "Loaders (Persons)", options: () => freightLoaders.map((loader) => loader.name) },
+  parcel: [
+    { key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("parcel") },
+    { key: "weightTier", label: "Weight Tier", options: () => parcelWeightTierOptions },
+    { key: "payerLabel", label: "Payer", options: () => parcelPayerOptions },
   ],
-  rental: [{ key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("rental") }],
+  freight: [
+    { key: "vehicle", label: "Vehicle Category", options: () => vehicleOptionsFor("freight") },
+    { key: "loaders", label: "Loaders (Persons)", options: () => freightLoaders.map((loader) => loader.name) },
+    { key: "payerLabel", label: "Payer", options: () => freightPayerOptions },
+  ],
+  rental: [
+    { key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("rental") },
+    { key: "driverMode", label: "Driver Option", options: () => rentalDriverModeOptions },
+  ],
 };
 
 const columnIcons = {
   orderId: Tag,
   customer: User,
+  receiverName: User,
   vehicle: Car,
   vehicleCharge: Wallet,
   capacity: Users,
+  weightTier: Package,
+  weightKg: Package,
+  freightStatus: CarTaxiFront,
+  deliveryStatus: CarTaxiFront,
+  payerLabel: CreditCard,
   loaders: Users,
   rideType: Users,
   driver: CarFront,
+  driverMode: Users,
   package: Package,
   date: CalendarDays,
   rideStatus: CarTaxiFront,
@@ -139,6 +159,7 @@ export default function BookingHistory() {
 
   const storageKey = `sasti-sawari-booking-rows-${type}`;
   const [rows, setRows] = useRemoteList(`/admin/bookings/${type}`);
+  const [vehicleTypes] = useRemoteList("/admin/vehicles/types");
   const { drivers: driverRecords } = useDriversStore();
   const drivers = driverRecords.map((item) => item.name);
   const [driver, setDriver] = useState(ALL_DRIVER);
@@ -146,7 +167,21 @@ export default function BookingHistory() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [status, setStatus] = useState(rideStatusOptions[0]);
-  const extraFilterMeta = useMemo(() => extraFilterConfig[type] ?? [], [type]);
+  const dynamicVehicleTitles = useMemo(
+    () =>
+      (Array.isArray(vehicleTypes) ? vehicleTypes : [])
+        .filter((vt) => vt?.is_active !== false)
+        .map((vt) => vt.title || vt.name || vt.code)
+        .filter(Boolean),
+    [vehicleTypes]
+  );
+  const extraFilterMeta = useMemo(() => {
+    const base = extraFilterConfig[type] ?? [];
+    if ((type !== "parcel" && type !== "rental") || dynamicVehicleTitles.length === 0) return base;
+    return base.map((item) =>
+      item.key === "vehicle" ? { ...item, options: () => dynamicVehicleTitles } : item
+    );
+  }, [type, dynamicVehicleTitles]);
   const [extraFilters, setExtraFilters] = useState({});
   const [perPage, setPerPage] = useState(defaultPerPage);
   const [page, setPage] = useState(1);

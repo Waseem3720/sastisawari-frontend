@@ -30,6 +30,9 @@ const Employees = lazy(() => import("./pages/Employees.jsx"));
 const Services = lazy(() => import("./pages/Services.jsx"));
 const CabSettings = lazy(() => import("./pages/CabSettings.jsx"));
 const IntercitySettings = lazy(() => import("./pages/IntercitySettings.jsx"));
+const ParcelSettings = lazy(() => import("./pages/ParcelSettings.jsx"));
+const RentalSettings = lazy(() => import("./pages/RentalSettings.jsx"));
+const FreightSettings = lazy(() => import("./pages/FreightSettings.jsx"));
 const Zone = lazy(() => import("./pages/Zone.jsx"));
 const SurgeZones = lazy(() => import("./pages/SurgeZones.jsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.jsx"));
@@ -90,6 +93,9 @@ const handledPaths = [
   "/services",
   "/services/cab",
   "/services/intercity",
+  "/services/parcel",
+  "/services/rental",
+  "/services/freight",
   "/zones/zone",
   "/zones/surge",
   "/onboarding",
@@ -182,6 +188,9 @@ export default function App() {
           <Route path="/services" element={<Services />} />
           <Route path="/services/cab" element={<CabSettings />} />
           <Route path="/services/intercity" element={<IntercitySettings />} />
+          <Route path="/services/parcel" element={<ParcelSettings />} />
+          <Route path="/services/rental" element={<RentalSettings />} />
+          <Route path="/services/freight" element={<FreightSettings />} />
 
           <Route path="/zones/zone" element={<Zone />} />
           <Route path="/zones/surge" element={<SurgeZones />} />

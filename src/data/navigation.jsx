@@ -109,7 +109,10 @@ export const navigation = [
   },
   {
     section: "Rental Service",
-    items: [{ label: "Rental Package", path: "/rental/package", icon: Navigation }],
+    items: [
+      { label: "Rental Package", path: "/rental/package", icon: Navigation },
+      { label: "Rental Settings", path: "/services/rental", icon: ClipboardList },
+    ],
   },
   {
     section: "Zone Management",
@@ -159,6 +162,8 @@ export const navigation = [
       { label: "Services", path: "/services", icon: Car },
       { label: "Cab Settings", path: "/services/cab", icon: Car },
       { label: "Intercity Settings", path: "/services/intercity", icon: Navigation },
+      { label: "Parcel Settings", path: "/services/parcel", icon: ClipboardList },
+      { label: "Freight Settings", path: "/services/freight", icon: Car },
       { label: "Payout Request", path: "/services/payout-requests", icon: CreditCard },
       { label: "Banner", path: "/services/banners", icon: Image },
       { label: "Offers", path: "/services/offers", icon: Tag },

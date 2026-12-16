@@ -45,6 +45,8 @@ const infoIcons = {
   hours: Clock,
   distance2: Ruler,
   cargo: Package,
+  cargoType: Tag,
+  pickupUrgency: Clock,
   pickupTime: Timer,
   routeCities: Route,
   travelSlot: Calendar,
@@ -52,6 +54,17 @@ const infoIcons = {
   seatsInfo: Users,
   pricingSource: Tag,
   tollInfo: Wallet,
+  payer: CreditCard,
+  deliveryMode: Package,
+  weightKg: Scale,
+  itemCategory: Tag,
+  fragileInfo: Package,
+  deliveryStatus: CheckCircle2,
+  attempts: Timer,
+  driverMode: Users,
+  extraHourFare: Wallet,
+  extraKmFare: Wallet,
+  overtimeInfo: Timer,
 };
 
 const heroIcons = { ruler: Ruler, clock: Clock };
@@ -131,6 +144,18 @@ export default function BookingDetail() {
   const ride = state.detail || {};
   const vertical = ride.vertical || {};
   const passenger = ride.passenger || {};
+  const assignedDriver = ride.driver || null;
+  const assignedVehicle = ride.vehicle || null;
+
+  const isParcel = type === "parcel";
+  const isRental = type === "rental";
+  const isFreight = type === "freight";
+  const weightTierLabels = {
+    small_5kg: "Small (Up to 5 kg)",
+    medium_15kg: "Medium (5–15 kg)",
+    large_20kg: "Large (15–20 kg)",
+    heavy_30kg: "Heavy (20–30 kg)",
+  };
 
   const row = {
     orderId: ride.order_id || orderId,
@@ -154,9 +179,18 @@ export default function BookingDetail() {
           ? titleCase(ride.vehicle_type_code)
           : "—",
     vehicleCharge: formatMoney(vertical.vehicle_base_charge),
-    loaders: vertical.loaders_count !== undefined && vertical.loaders_count !== null ? String(vertical.loaders_count) : "—",
+    loaders: vertical.loaders_count !== undefined && vertical.loaders_count !== null ? `${vertical.loaders_count} ${Number(vertical.loaders_count) === 1 ? "Loader" : "Loaders"}` : "—",
     loaderCharge: formatMoney(vertical.loaders_charge),
     cargo: vertical.cargo_description || "—",
+    cargoTypeLabel: (() => {
+      const parts = [vertical.cargo_type ? titleCase(vertical.cargo_type) : null];
+      if (vertical.closed_body_required) parts.push("Closed Body");
+      if (vertical.passenger_assist_ride) parts.push("Helper Ride-Along");
+      if (vertical.packages_count != null) parts.push(`${vertical.packages_count} pkg`);
+      return parts.filter(Boolean).join(" · ") || "Standard";
+    })(),
+    pickupUrgency: vertical.pickup_urgency ? titleCase(vertical.pickup_urgency) : (ride.scheduled_pickup_at ? formatDate(ride.scheduled_pickup_at) : "—"),
+    freightStatus: vertical.freight_status ? titleCase(vertical.freight_status) : "—",
     rideType: vertical.ride_type ? titleCase(vertical.ride_type) : "—",
     routeCities:
       vertical.origin_city_name && vertical.destination_city_name
@@ -174,11 +208,59 @@ export default function BookingDetail() {
     tollInfo: vertical.toll_mode
       ? `${titleCase(vertical.toll_mode)} (${formatMoney(vertical.toll_amount ?? 0)})`
       : "—",
-    package: vertical.package_id ? "Rental Package" : "—",
-    includedHours: vertical.booked_hours !== undefined && vertical.booked_hours !== null ? String(vertical.booked_hours) : "—",
-    includedDistance: ride.estimated_distance_km ? `${ride.estimated_distance_km} KM` : "—",
-    weight: vertical.weight_tier ? titleCase(vertical.weight_tier) : "—",
-    dimension: "—",
+    package: vertical.package_title || (vertical.package_id ? "Rental Package" : "—"),
+    rentalDriverMode: vertical.with_driver === false ? "Self-Drive" : "With Driver",
+    includedHours:
+      vertical.booked_hours !== undefined && vertical.booked_hours !== null
+        ? `${vertical.booked_hours} hrs${
+            vertical.included_hours != null && Number(vertical.booked_hours) !== Number(vertical.included_hours)
+              ? ` (${vertical.included_hours} hrs pkg)`
+              : ""
+          }`
+        : vertical.included_hours != null
+          ? `${vertical.included_hours} hrs`
+          : "—",
+    includedDistance:
+      vertical.included_distance_km !== undefined && vertical.included_distance_km !== null
+        ? `${vertical.included_distance_km} KM`
+        : ride.estimated_distance_km
+          ? `${ride.estimated_distance_km} KM`
+          : "—",
+    extraHourFare:
+      vertical.extra_hour_fare !== undefined && vertical.extra_hour_fare !== null
+        ? `${formatMoney(vertical.extra_hour_fare)} / hr`
+        : "—",
+    extraKmFare:
+      vertical.extra_km_fare !== undefined && vertical.extra_km_fare !== null
+        ? `${formatMoney(vertical.extra_km_fare)} / km`
+        : "—",
+    overtimeInfo:
+      Number(vertical.overtime_surcharge || 0) > 0 ||
+      Number(vertical.overtime_hours || 0) > 0 ||
+      Number(vertical.extra_distance_km || 0) > 0
+        ? `${vertical.overtime_hours ?? 0} extra hrs · ${vertical.extra_distance_km ?? 0} extra km (${formatMoney(vertical.overtime_surcharge ?? 0)})`
+        : "None",
+    weight: vertical.weight_tier ? (weightTierLabels[vertical.weight_tier] || titleCase(vertical.weight_tier)) : "—",
+    weightKg: vertical.weight_kg != null ? `${vertical.weight_kg} kg` : "—",
+    dimension: vertical.dimensions_cm || "—",
+    itemCategory: vertical.item_category || "—",
+    deliveryMode: vertical.delivery_mode ? titleCase(vertical.delivery_mode) : "—",
+    paymentMethod: ride.payment_method ? titleCase(ride.payment_method) : "Cash",
+    payerLabel: vertical.receiver_pays ? "Receiver Pays (COD)" : "Sender Pays",
+    fragileInfo:
+      vertical.is_fragile || vertical.insurance_requested
+        ? `${vertical.is_fragile ? "Fragile" : "Standard"}${
+            vertical.insurance_requested
+              ? ` · Insured (${formatMoney(vertical.declared_value ?? 0)})`
+              : ""
+          }`
+        : "Standard",
+    deliveryStatus: vertical.delivery_status ? titleCase(vertical.delivery_status) : "—",
+    deliveryAttempts:
+      vertical.delivery_attempt_count != null
+        ? `${vertical.delivery_attempt_count} / ${vertical.max_delivery_attempts ?? 2}`
+        : "0",
+    zoneName: vertical.zone_name || "Default Citywide",
     customer: passenger.full_name || "—",
     customerEmail: passenger.email || "—",
     customerPhone: passenger.phone_number || "—",
@@ -217,10 +299,10 @@ export default function BookingDetail() {
       ? paymentLabel
       : item.zone
         ? row.pickup
-        : item.key in derivedFields
-          ? derivedFields[item.key]
-          : item.field
-            ? row[item.field]
+        : item.field
+          ? row[item.field]
+          : item.key in derivedFields
+            ? derivedFields[item.key]
             : item.value,
     tone: item.status ? "amber" : "red",
   }));
@@ -491,6 +573,244 @@ export default function BookingDetail() {
               </ul>
             </article>
 
+            {isParcel && (
+              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-amber-bg text-amber-text">
+                    <Package size={18} />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">Verification, POD & Delivery Outcome</h3>
+                </div>
+
+                <div className="mt-4 space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Pickup Verification</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.pickup_verified_at
+                        ? `Verified (${formatDate(vertical.pickup_verified_at)})`
+                        : vertical.pickup_otp_required
+                          ? "Pickup OTP Required"
+                          : "Not Required"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Delivery Handover PIN</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.delivery_verified_at
+                        ? `Verified (${formatDate(vertical.delivery_verified_at)})`
+                        : vertical.delivery_otp_required !== false
+                          ? "Required at Drop-off"
+                          : "Optional"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Recipient Confirmed</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.recipient_confirmed_name
+                        ? `${vertical.recipient_confirmed_name}${
+                            vertical.recipient_relationship ? ` (${vertical.recipient_relationship})` : ""
+                          }`
+                        : "—"}
+                    </span>
+                  </div>
+                  {vertical.parcel_description && (
+                    <div className="flex items-start justify-between gap-3 py-1.5">
+                      <span className="text-ink-soft">Description</span>
+                      <span className="max-w-[65%] text-right font-semibold text-ink">
+                        {vertical.parcel_description}
+                      </span>
+                    </div>
+                  )}
+                  {vertical.failed_reason && (
+                    <div className="flex items-start justify-between gap-3 rounded-xl bg-red-bg px-3 py-2 text-red-text">
+                      <span className="font-semibold">Failure Reason</span>
+                      <span className="max-w-[65%] text-right">{vertical.failed_reason}</span>
+                    </div>
+                  )}
+                  {vertical.next_retry_at && (
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="text-ink-soft">Next Retry</span>
+                      <span className="font-semibold text-ink">{formatDate(vertical.next_retry_at)}</span>
+                    </div>
+                  )}
+                  {vertical.return_initiated_at && (
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="text-ink-soft">Return to Sender</span>
+                      <span className="font-semibold text-ink">
+                        {vertical.return_completed_at
+                          ? `Returned (${formatDate(vertical.return_completed_at)})`
+                          : `Returning (Fee ${formatMoney(vertical.return_fare)})`}
+                      </span>
+                    </div>
+                  )}
+                  {vertical.proof_of_delivery_photo && (
+                    <div className="pt-2">
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                        Proof of Delivery Photo
+                      </p>
+                      <a
+                        href={vertical.proof_of_delivery_photo}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block overflow-hidden rounded-xl border border-line"
+                      >
+                        <img
+                          src={vertical.proof_of_delivery_photo}
+                          alt="Proof of Delivery"
+                          className="max-h-56 w-full object-cover"
+                        />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </article>
+            )}
+
+            {isRental && (
+              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-amber-bg text-amber-text">
+                    <Clock size={18} />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">Rental Elapsed Usage & Overtime</h3>
+                </div>
+
+                <div className="mt-4 space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Package Base Fare</span>
+                    <span className="font-semibold text-ink">{formatMoney(vertical.base_fare)}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Elapsed Duration</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.elapsed_hours != null ? `${vertical.elapsed_hours} hrs` : "0 hrs"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Elapsed Distance</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.elapsed_distance_km != null ? `${vertical.elapsed_distance_km} KM` : "0 KM"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Overtime Hours</span>
+                    <span className="font-semibold text-ink">{vertical.overtime_hours ?? 0} hrs</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Extra Distance</span>
+                    <span className="font-semibold text-ink">{vertical.extra_distance_km ?? 0} KM</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-line-soft pt-2">
+                    <span className="font-semibold text-ink">Overtime & Extra-Km Surcharge</span>
+                    <span className="font-bold text-brand">{formatMoney(vertical.overtime_surcharge ?? 0)}</span>
+                  </div>
+                </div>
+              </article>
+            )}
+
+            {isFreight && (
+              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-amber-bg text-amber-text">
+                    <Package size={18} />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">Cargo Verification, POP/POD & Delivery Outcome</h3>
+                </div>
+
+                <div className="mt-4 space-y-2 text-sm">
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Pickup Verification</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.pickup_verified_at
+                        ? `Verified (${formatDate(vertical.pickup_verified_at)})`
+                        : vertical.pickup_otp_required
+                          ? "Pickup OTP Required"
+                          : "Not Required"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Delivery Handover PIN</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.delivery_verified_at
+                        ? `Verified (${formatDate(vertical.delivery_verified_at)})`
+                        : vertical.delivery_otp_required !== false
+                          ? "Required at Unloading"
+                          : "Optional"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Consignee / Recipient Confirmed</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.recipient_confirmed_name
+                        ? `${vertical.recipient_confirmed_name}${
+                            vertical.recipient_relationship ? ` (${vertical.recipient_relationship})` : ""
+                          }`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Delivery Attempts</span>
+                    <span className="font-semibold text-ink">{row.deliveryAttempts}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-1.5">
+                    <span className="text-ink-soft">Waiting / Demurrage Time</span>
+                    <span className="font-semibold text-ink">
+                      {vertical.actual_waiting_mins ? `${vertical.actual_waiting_mins} mins (${formatMoney(vertical.waiting_surcharge ?? 0)})` : "0 mins"}
+                    </span>
+                  </div>
+                  {vertical.special_instructions && (
+                    <div className="flex items-start justify-between gap-3 py-1.5">
+                      <span className="text-ink-soft">Special Instructions</span>
+                      <span className="max-w-[65%] text-right font-semibold text-ink">
+                        {vertical.special_instructions}
+                      </span>
+                    </div>
+                  )}
+                  {vertical.failed_reason && (
+                    <div className="flex items-start justify-between gap-3 rounded-xl bg-red-bg px-3 py-2 text-red-text">
+                      <span className="font-semibold">Failure Reason</span>
+                      <span className="max-w-[65%] text-right">{vertical.failed_reason}</span>
+                    </div>
+                  )}
+                  {vertical.return_initiated_at && (
+                    <div className="flex items-center justify-between gap-3 py-1.5">
+                      <span className="text-ink-soft">Return to Origin</span>
+                      <span className="font-semibold text-ink">
+                        {vertical.return_completed_at
+                          ? `Returned (${formatDate(vertical.return_completed_at)})`
+                          : `Returning (Fee ${formatMoney(vertical.return_fare)})`}
+                      </span>
+                    </div>
+                  )}
+                  {[
+                    { url: vertical.cargo_photo_url, label: "Cargo Photo" },
+                    { url: vertical.pickup_photo_url, label: "Proof of Pickup (POP) Photo" },
+                    { url: vertical.pod_photo_url, label: "Proof of Delivery (POD) Photo" },
+                  ]
+                    .filter((item) => Boolean(item.url))
+                    .map((item) => (
+                      <div key={item.label} className="pt-2">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                          {item.label}
+                        </p>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block overflow-hidden rounded-xl border border-line"
+                        >
+                          <img
+                            src={item.url}
+                            alt={item.label}
+                            className="max-h-56 w-full object-cover"
+                          />
+                        </a>
+                      </div>
+                    ))}
+                </div>
+              </article>
+            )}
+
             {isCancelled && (
               <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
                 <div className="flex items-center gap-3">
@@ -556,6 +876,60 @@ export default function BookingDetail() {
                 </div>
               </div>
             </article>
+
+            {(isParcel || isFreight) && (
+              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-teal-bg text-teal-text">
+                    <Package size={18} />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">
+                    {isFreight ? "Consignor & Consignee" : "Sender & Receiver"}
+                  </h3>
+                </div>
+
+                <div className="mt-4 space-y-3 text-sm">
+                  <div className="rounded-xl bg-input p-3.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Sender</p>
+                    <p className="mt-1 font-bold text-ink">{vertical.sender_name || row.customer}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-soft">
+                      <Phone size={13} />
+                      {vertical.sender_phone_masked || row.customerPhone}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-input p-3.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Receiver</p>
+                    <p className="mt-1 font-bold text-ink">{vertical.receiver_name || "—"}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-soft">
+                      <Phone size={13} />
+                      {vertical.receiver_phone_masked || "—"}
+                    </p>
+                  </div>
+                </div>
+              </article>
+            )}
+
+            {assignedDriver && (
+              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-blue-bg text-blue-text">
+                    <Car size={18} />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">Assigned Courier / Driver</h3>
+                </div>
+
+                <div className="mt-4 space-y-1.5 text-sm">
+                  <p className="font-bold text-ink">{assignedDriver.full_name || "—"}</p>
+                  {assignedVehicle && (
+                    <p className="text-xs text-ink-soft">
+                      {[assignedVehicle.brand_name, assignedVehicle.model_name, assignedVehicle.license_plate]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </article>
+            )}
           </div>
 
           <div>
@@ -583,6 +957,57 @@ export default function BookingDetail() {
                 <span className="text-ink-soft">Subtotal</span>
                 <span className="font-semibold text-ink">{row.total}</span>
               </div>
+              {(isParcel || isFreight) && (
+                <>
+                  <div className="mt-2 flex items-center justify-between text-sm">
+                    <span className="text-ink-soft">Payer</span>
+                    <span className="font-semibold text-ink">{row.payerLabel}</span>
+                  </div>
+                  {isFreight && (
+                    <>
+                      <div className="mt-2 flex items-center justify-between text-sm">
+                        <span className="text-ink-soft">Vehicle & Loaders</span>
+                        <span className="font-semibold text-ink">
+                          {formatMoney(vertical.vehicle_base_charge)} + {formatMoney(vertical.loaders_charge ?? 0)}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between text-sm">
+                        <span className="text-ink-soft">Stops / Closed / Assist / Wait</span>
+                        <span className="font-semibold text-ink">
+                          {formatMoney(
+                            Number(vertical.extra_stops_charge || 0) +
+                              Number(vertical.closed_body_surcharge || 0) +
+                              Number(vertical.passenger_assist_charge || 0) +
+                              Number(vertical.waiting_surcharge || 0)
+                          )}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  {vertical.receiver_pays && (
+                    <div className="mt-2 flex items-center justify-between text-sm">
+                      <span className="text-ink-soft">COD Collection</span>
+                      <span className="font-semibold text-ink">
+                        {vertical.cod_collected
+                          ? `Collected (${formatMoney(vertical.cod_collected_amount ?? vertical.cod_amount)})`
+                          : `Pending (${formatMoney(vertical.cod_amount || ride.agreed_fare || ride.passenger_proposed_fare)})`}
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+              {isRental && (
+                <>
+                  <div className="mt-2 flex items-center justify-between text-sm">
+                    <span className="text-ink-soft">Package Base Fare</span>
+                    <span className="font-semibold text-ink">{formatMoney(vertical.base_fare)}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-sm">
+                    <span className="text-ink-soft">Overtime / Extra KM</span>
+                    <span className="font-semibold text-ink">{formatMoney(vertical.overtime_surcharge ?? 0)}</span>
+                  </div>
+                </>
+              )}
             </article>
           </div>
         </div>
