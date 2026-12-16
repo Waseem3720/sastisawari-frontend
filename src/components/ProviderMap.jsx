@@ -35,12 +35,98 @@ function loadGoogleMapsSdk(apiKey) {
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
+const DRIVER_CAR_SVG = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="#d40d16" stroke="#ffffff" stroke-width="2"/><g transform="translate(7.5 7.5) scale(0.54)" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l-1-4 2-4h10l2 4-1 4"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/></g></svg>`
+);
+
+const DRIVER_CAR_SELECTED_SVG = encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" fill="rgba(212,13,22,0.22)" stroke="#d40d16" stroke-width="2"/><circle cx="18" cy="18" r="12" fill="#d40d16" stroke="#ffffff" stroke-width="2.2"/><g transform="translate(11.5 11.5) scale(0.54)" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l-1-4 2-4h10l2 4-1 4"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/></g></svg>`
+);
+
+function spreadMarkersForZoom(rawMarkers, mapZoom) {
+  const safeZoom = Number.isFinite(Number(mapZoom)) ? Number(mapZoom) : 12;
+  const degPerPxLng = 360 / (256 * Math.pow(2, safeZoom));
+  const placed = [];
+
+  return rawMarkers.map((item) => {
+    const baseLat = Number(item.lat);
+    const baseLng = Number(item.lng);
+    const degPerPxLat = degPerPxLng * Math.max(0.2, Math.cos((baseLat * Math.PI) / 180));
+    const minDistPx = 18;
+
+    let displayLat = baseLat;
+    let displayLng = baseLng;
+
+    for (let step = 0; step <= 24; step += 1) {
+      const collides = placed.some(([pLat, pLng]) => {
+        const dLatPx = (displayLat - pLat) / degPerPxLat;
+        const dLngPx = (displayLng - pLng) / degPerPxLng;
+        return Math.hypot(dLatPx, dLngPx) < minDistPx;
+      });
+      if (!collides) break;
+
+      const ring = 1 + Math.floor(step / 8);
+      const angle = ((step % 8) * Math.PI) / 4;
+      const offsetPx = 20 * ring;
+      displayLat = baseLat + Math.sin(angle) * offsetPx * degPerPxLat;
+      displayLng = baseLng + Math.cos(angle) * offsetPx * degPerPxLng;
+    }
+
+    placed.push([displayLat, displayLng]);
+    return { ...item, displayLat, displayLng };
+  });
+}
+
+function resolvePolylinePoints(line, displayByKey) {
+  const rawPoints = Array.isArray(line.points)
+    ? line.points
+    : line.from && line.to
+      ? [
+          (line.fromKey && displayByKey.get(line.fromKey)) || line.from,
+          (line.toKey && displayByKey.get(line.toKey)) || line.to,
+        ]
+      : [];
+
+  return rawPoints
+    .filter(
+      (pt) =>
+        Array.isArray(pt) &&
+        Number.isFinite(Number(pt[0])) &&
+        Number.isFinite(Number(pt[1]))
+    )
+    .map(([lat, lng]) => [Number(lat), Number(lng)]);
+}
+
+function buildGoogleMarkerIcon(gMaps, item) {
+  if (item.kind === "driver" || (item.icon && !item.color)) {
+    const isSelected = Boolean(item.selected);
+    const size = isSelected ? 36 : 28;
+    const half = size / 2;
+    return {
+      url: `data:image/svg+xml;charset=UTF-8,${isSelected ? DRIVER_CAR_SELECTED_SVG : DRIVER_CAR_SVG}`,
+      scaledSize: new gMaps.Size(size, size),
+      anchor: new gMaps.Point(half, half),
+    };
+  }
+  return {
+    path: gMaps.SymbolPath.CIRCLE,
+    scale: item.selected ? 9.5 : 8,
+    fillColor: item.color || "#16a34a",
+    fillOpacity: 1,
+    strokeColor: "#ffffff",
+    strokeWeight: item.selected ? 3 : 2,
+  };
+}
+
 const ProviderMap = forwardRef(function ProviderMap(
   {
     center = DEFAULT_CENTER,
     zoom = 12,
     interactive = true,
+    scrollWheelZoom,
     markers = [],
+    polylines = [],
+    fitToMarkers = false,
     className = "size-full",
   },
   ref
@@ -48,16 +134,24 @@ const ProviderMap = forwardRef(function ProviderMap(
   const hostRef = useRef(null);
   const leafletRef = useRef(null);
   const leafletMarkersRef = useRef([]);
+  const leafletPolylinesRef = useRef([]);
   const googleMapRef = useRef(null);
   const googleMarkersRef = useRef([]);
+  const googlePolylinesRef = useRef([]);
+  const lastFitSignatureRef = useRef("");
+  const openPopupKeyRef = useRef(null);
+  const suppressPopupCloseRef = useRef(false);
+  const wheelZoomEnabled = scrollWheelZoom !== undefined ? Boolean(scrollWheelZoom) : interactive;
 
   const [config, setConfig] = useState(null);
   const [configError, setConfigError] = useState("");
+  const [leafletMapTick, setLeafletMapTick] = useState(0);
+  const [googleMapTick, setGoogleMapTick] = useState(0);
 
   useEffect(() => {
     let active = true;
     api
-      .get("/content/map-config")
+      .get("/content/map-config", { auth: false })
       .then((res) => {
         if (!active) return;
         const cfg = res?.data ?? res;
@@ -115,9 +209,11 @@ const ProviderMap = forwardRef(function ProviderMap(
         zoom,
         zoomControl: interactive,
         attributionControl: interactive,
-        scrollWheelZoom: interactive,
+        scrollWheelZoom: wheelZoomEnabled,
         dragging: interactive,
       });
+
+      lastFitSignatureRef.current = "";
 
       L.tileLayer(
         `https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token=${encodeURIComponent(
@@ -131,11 +227,20 @@ const ProviderMap = forwardRef(function ProviderMap(
       ).addTo(map);
 
       leafletRef.current = map;
+      map.whenReady(() => {
+        if (!cancelled) setLeafletMapTick((count) => count + 1);
+      });
+      const resizeTimer = window.setTimeout(() => {
+        map.invalidateSize();
+      }, 100);
 
       return () => {
+        cancelled = true;
+        window.clearTimeout(resizeTimer);
         map.remove();
         leafletRef.current = null;
         leafletMarkersRef.current = [];
+        leafletPolylinesRef.current = [];
       };
     }
 
@@ -148,12 +253,15 @@ const ProviderMap = forwardRef(function ProviderMap(
     loadGoogleMapsSdk(config.google_map_key)
       .then((gMaps) => {
         if (cancelled || !hostRef.current) return;
+        lastFitSignatureRef.current = "";
         googleMapRef.current = new gMaps.Map(hostRef.current, {
           center: { lat: effectiveLat, lng: effectiveLng },
           zoom,
           disableDefaultUI: !interactive,
+          scrollwheel: wheelZoomEnabled,
           gestureHandling: interactive ? "auto" : "none",
         });
+        setGoogleMapTick((count) => count + 1);
       })
       .catch((err) => {
         if (!cancelled) setConfigError(err.message);
@@ -163,62 +271,232 @@ const ProviderMap = forwardRef(function ProviderMap(
       cancelled = true;
       googleMarkersRef.current.forEach((m) => m.setMap(null));
       googleMarkersRef.current = [];
+      googlePolylinesRef.current.forEach((p) => p.setMap(null));
+      googlePolylinesRef.current = [];
       googleMapRef.current = null;
     };
-  }, [activeType, config, effectiveLat, effectiveLng, hasKey, interactive, isEnabled, zoom]);
+  }, [activeType, config, effectiveLat, effectiveLng, hasKey, interactive, isEnabled, wheelZoomEnabled, zoom]);
 
   // Render markers cleanly on active provider
   useEffect(() => {
+    const boundsSignature = markers
+      .map((m) => `${Number(m.lat).toFixed(5)},${Number(m.lng).toFixed(5)}`)
+      .sort()
+      .join("|");
+
     if (activeType === "Mapbox" && leafletRef.current) {
       const map = leafletRef.current;
-      leafletMarkersRef.current.forEach((m) => m.remove());
-      leafletMarkersRef.current = [];
 
-      markers.forEach((item) => {
-        const marker = item.icon
-          ? L.marker([item.lat, item.lng], { icon: item.icon }).addTo(map)
-          : L.circleMarker([item.lat, item.lng], {
-              radius: 7,
-              color: "#ffffff",
-              weight: 2,
-              fillColor: item.color || "#16a34a",
-              fillOpacity: 1,
-            }).addTo(map);
+      if (fitToMarkers && boundsSignature !== lastFitSignatureRef.current) {
+        lastFitSignatureRef.current = boundsSignature;
+        if (markers.length >= 2) {
+          map.fitBounds(
+            L.latLngBounds(markers.map((m) => [m.lat, m.lng])),
+            { padding: [36, 36], maxZoom: 14 }
+          );
+        } else if (markers.length === 1) {
+          map.setView([markers[0].lat, markers[0].lng], Math.max(zoom, 13));
+        } else {
+          map.setView([effectiveLat, effectiveLng], zoom);
+        }
+      }
 
-        if (item.tooltipHtml) {
-          marker.bindTooltip(item.tooltipHtml, { direction: "top", offset: [0, -8], opacity: 0.95 });
-        } else if (item.title) {
-          marker.bindTooltip(escapeHtml(item.title), { direction: "top", offset: [0, -8] });
-        }
-        if (interactive) {
-          marker.on("click", () => map.flyTo([item.lat, item.lng], 15, { duration: 0.6 }));
-        }
-        leafletMarkersRef.current.push(marker);
-      });
+      const drawLeafletMarkers = () => {
+        suppressPopupCloseRef.current = true;
+        leafletPolylinesRef.current.forEach((p) => p.remove());
+        leafletPolylinesRef.current = [];
+        leafletMarkersRef.current.forEach((m) => m.remove());
+        leafletMarkersRef.current = [];
+        suppressPopupCloseRef.current = false;
+
+        const spread = spreadMarkersForZoom(markers, map.getZoom());
+        const displayByKey = new Map();
+        spread.forEach((item) => {
+          if (item.markerKey) {
+            displayByKey.set(item.markerKey, [item.displayLat, item.displayLng]);
+          }
+        });
+
+        polylines.forEach((line) => {
+          const validPoints = resolvePolylinePoints(line, displayByKey);
+          if (validPoints.length < 2) return;
+
+          const dashed = line.dashed !== false;
+          const polyline = L.polyline(validPoints, {
+            color: line.color || "#2563eb",
+            weight: Number.isFinite(Number(line.weight)) ? Number(line.weight) : 2.5,
+            opacity: Number.isFinite(Number(line.opacity)) ? Number(line.opacity) : 0.72,
+            dashArray: dashed ? (typeof line.dashArray === "string" ? line.dashArray : "6 6") : undefined,
+            interactive: false,
+          }).addTo(map);
+          leafletPolylinesRef.current.push(polyline);
+        });
+
+        spread.forEach((item) => {
+          const marker = item.icon
+            ? L.marker([item.displayLat, item.displayLng], {
+                icon: item.icon,
+                zIndexOffset: item.selected ? 1000 : 0,
+              }).addTo(map)
+            : L.circleMarker([item.displayLat, item.displayLng], {
+                radius: item.selected ? 8.5 : 7,
+                color: "#ffffff",
+                weight: item.selected ? 3 : 2,
+                fillColor: item.color || "#16a34a",
+                fillOpacity: 1,
+              }).addTo(map);
+
+          if (item.popupHtml) {
+            marker.bindPopup(item.popupHtml, {
+              maxWidth: 270,
+              minWidth: 215,
+              closeButton: true,
+              autoPanPadding: [24, 24],
+            });
+            marker.on("popupclose", () => {
+              if (!suppressPopupCloseRef.current && item.popupKey && openPopupKeyRef.current === item.popupKey) {
+                openPopupKeyRef.current = null;
+              }
+            });
+          } else if (item.tooltipHtml) {
+            marker.bindTooltip(item.tooltipHtml, { direction: "top", offset: [0, -8], opacity: 0.95 });
+          } else if (item.title) {
+            marker.bindTooltip(escapeHtml(item.title), { direction: "top", offset: [0, -8] });
+          }
+
+          if (interactive || typeof item.onClick === "function" || item.popupKey) {
+            marker.on("click", () => {
+              if (item.popupKey) openPopupKeyRef.current = item.popupKey;
+              if (typeof item.onClick === "function") item.onClick(item);
+              if (interactive && !item.popupHtml) map.flyTo([item.lat, item.lng], 15, { duration: 0.6 });
+            });
+          }
+
+          if (item.popupHtml && item.popupKey && openPopupKeyRef.current === item.popupKey) {
+            marker.openPopup();
+          }
+          leafletMarkersRef.current.push(marker);
+        });
+      };
+
+      drawLeafletMarkers();
+      map.on("zoomend", drawLeafletMarkers);
+      return () => {
+        map.off("zoomend", drawLeafletMarkers);
+      };
     } else if (activeType === "Google Map" && googleMapRef.current && window.google?.maps) {
       const gMaps = window.google.maps;
       const gMap = googleMapRef.current;
-      googleMarkersRef.current.forEach((m) => m.setMap(null));
-      googleMarkersRef.current = [];
+
+      if (fitToMarkers && boundsSignature !== lastFitSignatureRef.current) {
+        lastFitSignatureRef.current = boundsSignature;
+        if (markers.length >= 2) {
+          const bounds = new gMaps.LatLngBounds();
+          markers.forEach((m) => bounds.extend({ lat: m.lat, lng: m.lng }));
+          gMap.fitBounds(bounds, 36);
+          gMaps.event.addListenerOnce(gMap, "bounds_changed", () => {
+            if (gMap.getZoom() > 14) gMap.setZoom(14);
+          });
+        } else if (markers.length === 1) {
+          gMap.setCenter({ lat: markers[0].lat, lng: markers[0].lng });
+          gMap.setZoom(Math.max(zoom, 13));
+        } else {
+          gMap.setCenter({ lat: effectiveLat, lng: effectiveLng });
+          gMap.setZoom(zoom);
+        }
+      }
 
       const info = new gMaps.InfoWindow();
-      markers.forEach((item) => {
-        const marker = new gMaps.Marker({
-          position: { lat: item.lat, lng: item.lng },
-          map: gMap,
-          title: item.title || "",
-        });
-        if (item.tooltipHtml || item.title) {
-          marker.addListener("click", () => {
-            info.setContent(item.tooltipHtml || escapeHtml(item.title));
-            info.open({ anchor: marker, map: gMap });
-            if (interactive) gMap.panTo({ lat: item.lat, lng: item.lng });
-          });
-        }
-        googleMarkersRef.current.push(marker);
+      const closeListener = info.addListener("closeclick", () => {
+        openPopupKeyRef.current = null;
       });
+
+      const drawGoogleMarkers = () => {
+        googlePolylinesRef.current.forEach((p) => p.setMap(null));
+        googlePolylinesRef.current = [];
+        googleMarkersRef.current.forEach((m) => m.setMap(null));
+        googleMarkersRef.current = [];
+
+        const spread = spreadMarkersForZoom(markers, gMap.getZoom());
+        const displayByKey = new Map();
+        spread.forEach((item) => {
+          if (item.markerKey) {
+            displayByKey.set(item.markerKey, [item.displayLat, item.displayLng]);
+          }
+        });
+
+        polylines.forEach((line) => {
+          const validPoints = resolvePolylinePoints(line, displayByKey);
+          if (validPoints.length < 2) return;
+
+          const color = line.color || "#2563eb";
+          const weight = Number.isFinite(Number(line.weight)) ? Number(line.weight) : 2.5;
+          const opacity = Number.isFinite(Number(line.opacity)) ? Number(line.opacity) : 0.72;
+          const dashed = line.dashed !== false;
+
+          const polyline = new gMaps.Polyline({
+            path: validPoints.map(([lat, lng]) => ({ lat, lng })),
+            map: gMap,
+            clickable: false,
+            strokeColor: color,
+            strokeOpacity: dashed ? 0 : opacity,
+            strokeWeight: weight,
+            zIndex: 1,
+            icons: dashed
+              ? [
+                  {
+                    icon: {
+                      path: "M 0,-1 0,1",
+                      strokeColor: color,
+                      strokeOpacity: opacity,
+                      strokeWeight: weight,
+                      scale: 2.5,
+                    },
+                    offset: "0",
+                    repeat: "12px",
+                  },
+                ]
+              : undefined,
+          });
+          googlePolylinesRef.current.push(polyline);
+        });
+
+        spread.forEach((item) => {
+          const marker = new gMaps.Marker({
+            position: { lat: item.displayLat, lng: item.displayLng },
+            map: gMap,
+            title: item.title || "",
+            icon: buildGoogleMarkerIcon(gMaps, item),
+            zIndex: item.selected ? 1000 : undefined,
+          });
+          const html = item.popupHtml || item.tooltipHtml || (item.title ? escapeHtml(item.title) : "");
+          if (html || typeof item.onClick === "function" || item.popupKey) {
+            marker.addListener("click", () => {
+              if (item.popupKey) openPopupKeyRef.current = item.popupKey;
+              if (typeof item.onClick === "function") item.onClick(item);
+              if (html) {
+                info.setContent(html);
+                info.open({ anchor: marker, map: gMap });
+              }
+              if (interactive && !item.popupHtml) gMap.panTo({ lat: item.lat, lng: item.lng });
+            });
+          }
+          if (item.popupHtml && item.popupKey && openPopupKeyRef.current === item.popupKey) {
+            info.setContent(item.popupHtml);
+            info.open({ anchor: marker, map: gMap });
+          }
+          googleMarkersRef.current.push(marker);
+        });
+      };
+
+      drawGoogleMarkers();
+      const zoomListener = gMap.addListener("zoom_changed", drawGoogleMarkers);
+      return () => {
+        gMaps.event.removeListener(closeListener);
+        gMaps.event.removeListener(zoomListener);
+      };
     }
-  }, [activeType, interactive, markers]);
+  }, [activeType, effectiveLat, effectiveLng, fitToMarkers, googleMapTick, interactive, leafletMapTick, markers, polylines, zoom]);
 
   if (config && (!isEnabled || !hasKey)) {
     return (

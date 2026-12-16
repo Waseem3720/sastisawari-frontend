@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { Check, Info, Layers, Pencil, Plus, X } from "lucide-react";
 import PageHero from "../components/PageHero.jsx";
 
-/* Service -> uski booking history page */
+/* Service -> booking history route mapping */
 const serviceHistoryPath = {
   "svc-cab": "/booking-history/cab",
   "svc-rental": "/booking-history/rental",
@@ -60,12 +60,15 @@ function ZoneField({ label, value, onChange, className = "" }) {
 }
 
 function ServiceSettingsModal({ service, onClose, onSave }) {
-  const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(service)));
+  const [draft, setDraft] = useState(() => ({
+    ...JSON.parse(JSON.stringify(service)),
+    zones: Array.isArray(service?.zones) ? JSON.parse(JSON.stringify(service.zones)) : [],
+  }));
   const [showFareInfo, setShowFareInfo] = useState(false);
   const [error, setError] = useState("");
 
-  const hasHoldCharge = service.zones.some((zone) => zone.holdCharge !== null);
-  const hasNightCharge = service.zones.some((zone) => zone.nightCharge !== null);
+  const hasHoldCharge = (service?.zones || []).some((zone) => zone.holdCharge !== null);
+  const hasNightCharge = (service?.zones || []).some((zone) => zone.nightCharge !== null);
 
   const setZone = (zoneId, key, value) =>
     setDraft((current) => ({
@@ -97,7 +100,7 @@ function ServiceSettingsModal({ service, onClose, onSave }) {
     setError("");
 
     if (draft.zones.some((zone) => !zone.name.trim())) {
-      setError("Har city / area ka naam likhna zaroori hai.");
+      setError("Please enter a city or area name for every zone.");
       return;
     }
 
@@ -187,8 +190,8 @@ function ServiceSettingsModal({ service, onClose, onSave }) {
             <p className="mt-3 rounded-xl bg-brand-soft px-4 py-3 text-[13px] leading-relaxed text-ink">
               Total Fare = Minimum Distance Fare + (Extra Km × Rate per Extra Km)
               {hasHoldCharge ? " + Hold Charge" : ""}
-              {hasNightCharge ? " + Night Charges Increment" : ""}. Minimum distance fare pehle
-              included kilometers ko cover karta hai.
+              {hasNightCharge ? " + Night Charges Increment" : ""}. Minimum distance fare covers
+              the included initial kilometres first.
             </p>
           )}
 
@@ -291,9 +294,10 @@ export default function Services() {
 
   const toggle = (id, key) =>
     setServices((current) =>
-      current.map((service) =>
-        service.id === id ? { ...service, [key]: !service[key] } : service
-      )
+      current.map((service) => {
+        const currentKey = service.service_key || service.id;
+        return currentKey === id ? { ...service, [key]: !service[key] } : service;
+      })
     );
 
   const saveService = (values) =>
@@ -369,6 +373,24 @@ export default function Services() {
                 label="Status"
                 onChange={() => toggle(service.id, "status")}
               />
+
+              {(service.id === "svc-cab" || service.service_key === "svc-cab") && (
+                <Link
+                  to="/services/cab"
+                  className="rounded-xl bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand transition hover:bg-brand/15"
+                >
+                  Cab Config
+                </Link>
+              )}
+
+              {(service.id === "svc-city-to-city" || service.service_key === "svc-city-to-city") && (
+                <Link
+                  to="/services/intercity"
+                  className="rounded-xl bg-brand-soft px-3 py-2 text-[13px] font-semibold text-brand transition hover:bg-brand/15"
+                >
+                  Intercity Config
+                </Link>
+              )}
 
               {serviceHistoryPath[service.id] && (
                 <Link

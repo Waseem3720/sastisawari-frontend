@@ -34,10 +34,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, { auth = true } = {}) {
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const token = getToken();
+  const token = auth ? getToken() : "";
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let response;
@@ -123,9 +123,9 @@ function upload(path, file, { fields = {}, fieldName = "file", onProgress } = {}
 }
 
 export const api = {
-  get: (path) => request("GET", path),
-  post: (path, body) => request("POST", path, body),
-  put: (path, body) => request("PUT", path, body),
-  delete: (path) => request("DELETE", path),
+  get: (path, options) => request("GET", path, undefined, options),
+  post: (path, body, options) => request("POST", path, body, options),
+  put: (path, body, options) => request("PUT", path, body, options),
+  delete: (path, options) => request("DELETE", path, undefined, options),
   upload,
 };

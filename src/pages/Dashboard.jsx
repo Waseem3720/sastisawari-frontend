@@ -1,13 +1,11 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { useDriversStore } from "../store/driverStore.js";
-import { useCustomersStore } from "../store/customerStore.js";
 import { useRemoteList } from "../api/collection.js";
 import {
   ArrowRight,
   CalendarCheck,
   CarTaxiFront,
   Coins,
-  TrendingUp,
   UserRound,
   Users,
   Wallet,
@@ -20,8 +18,6 @@ import PromoBanner from "../components/PromoBanner.jsx";
 import MonthlyEarningsChart from "../components/MonthlyEarningsChart.jsx";
 import RecentBookings from "../components/RecentBookings.jsx";
 import RecentUsers from "../components/RecentUsers.jsx";
-import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
-const bookingStatus = { title: "Booking Status", subtitle: "", segments: [] };
 
 const statIcons = {
   wallet: Wallet,
@@ -29,6 +25,10 @@ const statIcons = {
   car: CarTaxiFront,
   users: Users,
   userRound: UserRound,
+  bookings: CalendarCheck,
+  drivers: CarTaxiFront,
+  customers: Users,
+  earnings: Coins,
 };
 const statDeltas = ["+12%", "+8%", "+10%", "+14%", "+9%"];
 
@@ -38,25 +38,80 @@ const rideTones = {
   teal: { circle: "bg-teal-bg", badge: "bg-teal-bg text-teal-text", text: "text-teal-text" },
   orange: { circle: "bg-orange-bg", badge: "bg-orange-bg text-orange-text", text: "text-orange-text" },
   pink: { circle: "bg-pink-bg", badge: "bg-pink-bg text-pink-text", text: "text-pink-text" },
+  green: { circle: "bg-green-bg", badge: "bg-green-bg text-green-text", text: "text-green-text" },
+  amber: { circle: "bg-amber-bg", badge: "bg-amber-bg text-amber-text", text: "text-amber-text" },
+  red: { circle: "bg-red-bg", badge: "bg-red-bg text-red-text", text: "text-red-text" },
 };
 
+const RIDE_TYPE_CARDS = [
+  { id: "cab", label: "Cab", tone: "blue" },
+  { id: "city-to-city", label: "City to City", tone: "violet" },
+  { id: "rental", label: "Rental", tone: "green" },
+  { id: "parcel", label: "Parcel", tone: "amber" },
+  { id: "freight", label: "Freight", tone: "red" },
+];
+
 export default function Dashboard() {
-  const { drivers: allDrivers } = useDriversStore();
-  const { customers } = useCustomersStore();
   const [overviewStats] = useRemoteList("/admin/dashboard/stats");
   const [rideTypeEarnings] = useRemoteList("/admin/dashboard/ride-types");
-  /* Total users / total bookings live data se — hardcoded numbers nahi */
-  const totalBookings = Object.values(bookingHistory).reduce(
-    (sum, config) => sum + config.rows.length,
-    0
-  );
+  const [monthlyEarnings] = useRemoteList("/admin/dashboard/monthly-earnings");
+  const [cabBookings] = useRemoteList("/admin/bookings/cab");
+  const [cityBookings] = useRemoteList("/admin/bookings/city-to-city");
+  const [parcelBookings] = useRemoteList("/admin/bookings/parcel");
+  const [freightBookings] = useRemoteList("/admin/bookings/freight");
+  const [rentalBookings] = useRemoteList("/admin/bookings/rental");
 
-  const stats = overviewStats.map((stat) => {
-    if (stat.id === "total-bookings") return { ...stat, value: String(totalBookings) };
-    if (stat.id === "total-drivers") return { ...stat, value: String(allDrivers.length) };
-    if (stat.id === "total-customers") return { ...stat, value: String(customers.length) };
-    return stat;
-  });
+  const rideCards = useMemo(() => {
+    const list = Array.isArray(rideTypeEarnings) ? rideTypeEarnings : [];
+    const byKey = new Map();
+    list.forEach((item) => {
+      const key = String(item?.service_type || item?.id || "").replace(/_/g, "-").toLowerCase();
+      if (key) byKey.set(key, item);
+    });
+    return RIDE_TYPE_CARDS.map((card) => {
+      const item = byKey.get(card.id);
+      const rides = Number(item?.rides ?? item?.count ?? 0);
+      const completed = Number(item?.completed ?? rides);
+      const value = item?.value ?? `Rs ${Number(item?.total ?? 0).toLocaleString()}`;
+      return {
+        ...card,
+        rides,
+        completed,
+        value,
+        label: item?.label || card.label,
+        tone: item?.tone || card.tone,
+      };
+    });
+  }, [rideTypeEarnings]);
+
+  const bookingStatus = useMemo(() => {
+    const rows = [
+      ...cabBookings,
+      ...cityBookings,
+      ...parcelBookings,
+      ...freightBookings,
+      ...rentalBookings,
+    ];
+    const counts = { completed: 0, ongoing: 0, pending: 0, cancelled: 0 };
+    rows.forEach((row) => {
+      const status = String(row.status || "").toLowerCase();
+      if (status === "completed") counts.completed += 1;
+      else if (["ongoing", "accepted", "arrived"].includes(status)) counts.ongoing += 1;
+      else if (["cancelled", "rejected"].includes(status)) counts.cancelled += 1;
+      else counts.pending += 1;
+    });
+    return {
+      title: "Booking Status",
+      subtitle: "",
+      total: rows.length,
+      segments: [
+        { id: "completed", label: "Completed", value: counts.completed, color: "#22c55e" },
+        { id: "ongoing", label: "Ongoing", value: counts.ongoing, color: "#a855f7" },
+        { id: "pending", label: "Pending", value: counts.pending, color: "#f2a020" },
+        { id: "cancelled", label: "Cancelled", value: counts.cancelled, color: "#ef4444" },
+      ],
+    };
+  }, [cabBookings, cityBookings, parcelBookings, freightBookings, rentalBookings]);
 
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-7">
@@ -77,7 +132,7 @@ export default function Dashboard() {
 
       {/* stats */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {stats.map((stat, index) => (
+        {overviewStats.map((stat, index) => (
           <DashStatCard
             key={stat.id}
             label={stat.label}
@@ -93,7 +148,7 @@ export default function Dashboard() {
       {/* chart + map */}
       <section className="grid gap-4 xl:grid-cols-[minmax(0,1.95fr)_minmax(0,1fr)]">
         <article className="rounded-[24px] bg-surface shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70">
-          <MonthlyEarningsChart />
+          <MonthlyEarningsChart data={monthlyEarnings} />
         </article>
 
         <LiveRideMap />
@@ -101,7 +156,15 @@ export default function Dashboard() {
 
       {/* recent rides + right column */}
       <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-        <RecentBookings />
+        <RecentBookings
+          bookings={{
+            cab: cabBookings,
+            "city-to-city": cityBookings,
+            parcel: parcelBookings,
+            freight: freightBookings,
+            rental: rentalBookings,
+          }}
+        />
 
         <div className="flex flex-col gap-4">
           <article className="relative overflow-hidden rounded-[24px] bg-surface p-5 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70">
@@ -137,10 +200,9 @@ export default function Dashboard() {
 
             <div className="relative z-10 mt-4 flex items-center justify-between gap-2 overflow-hidden rounded-2xl bg-brand-soft px-3 py-2.5">
               <p className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-semibold text-ink">
-                <TrendingUp size={15} className="text-green-text" />
+                <CalendarCheck size={15} className="text-brand" />
                 Total Bookings
-                <span className="font-bold text-green-text">↑12%</span>
-                <span className="text-[10.5px] font-medium text-ink-soft">than last month</span>
+                <span className="font-bold text-ink">{bookingStatus.total}</span>
               </p>
               <img
                 src="/images/sasti-car.png"
@@ -164,8 +226,8 @@ export default function Dashboard() {
           </h2>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {rideTypeEarnings.map((ride, index) => {
+        <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {rideCards.map((ride, index) => {
             const tone = rideTones[ride.tone] || rideTones.blue;
             return (
               <Link
@@ -173,7 +235,7 @@ export default function Dashboard() {
                 to={`/booking-history/${ride.id}`}
                 aria-label={`${ride.label} history kholo`}
                 style={{ animationDelay: `${index * 70}ms` }}
-                className="group relative flex min-h-[168px] animate-rise flex-col overflow-hidden rounded-[20px] bg-surface p-5 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_34px_-24px_rgba(212,13,22,0.35)]"
+                className="group relative flex h-full min-h-[168px] animate-rise flex-col overflow-hidden rounded-[20px] bg-surface p-5 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_34px_-24px_rgba(212,13,22,0.35)]"
               >
                 <span
                   className={`pointer-events-none absolute -right-10 -top-16 size-44 rounded-full transition-transform duration-500 group-hover:scale-110 ${tone.circle}`}
@@ -183,13 +245,15 @@ export default function Dashboard() {
                   <span
                     className={`rounded-md px-2.5 py-0.5 text-[12.5px] font-semibold ${tone.badge}`}
                   >
-                    {ride.count}
+                    {ride.rides}
                   </span>
                 </div>
                 <p className={`relative z-10 mt-auto pt-8 text-[26px] font-bold tracking-tight ${tone.text}`}>
-                  {ride.amount}
+                  {ride.value}
                 </p>
-                <p className="relative z-10 mt-1 text-[13px] text-ink-soft">{ride.note}</p>
+                <p className="relative z-10 mt-1 text-[13px] text-ink-soft">
+                  {ride.rides === 0 ? "No rides yet" : `${ride.completed} completed`}
+                </p>
               </Link>
             );
           })}

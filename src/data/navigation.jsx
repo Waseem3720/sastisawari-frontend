@@ -157,6 +157,8 @@ export const navigation = [
     section: "Service Management",
     items: [
       { label: "Services", path: "/services", icon: Car },
+      { label: "Cab Settings", path: "/services/cab", icon: Car },
+      { label: "Intercity Settings", path: "/services/intercity", icon: Navigation },
       { label: "Payout Request", path: "/services/payout-requests", icon: CreditCard },
       { label: "Banner", path: "/services/banners", icon: Image },
       { label: "Offers", path: "/services/offers", icon: Tag },

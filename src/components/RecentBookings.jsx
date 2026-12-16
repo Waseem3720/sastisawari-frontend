@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CarTaxiFront } from "lucide-react";
 import Badge from "./Badge.jsx";
-import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
 const recentBookings = { title: "Recent Bookings" };
 
 /* Recent bookings ki categories booking history ke saath sync — har service ki latest rides */
@@ -12,20 +11,28 @@ const recentTabs = [
   { id: "parcel", label: "Courier", showDrop: true },
   { id: "freight", label: "Freight", showDrop: true },
   { id: "rental", label: "Rental", showDrop: false },
-].map((tab) => ({
-  ...tab,
-  rows: (bookingHistory[tab.id]?.rows ?? []).slice(0, 5).map((row) => ({
-    id: row.orderId,
-    pickup: row.pickup,
-    drop: row.drop,
-    status: row.rideStatus,
-    date: row.date.split(" ").slice(0, 3).join(" "),
-  })),
-}));
+];
 
-export default function RecentBookings() {
+const formatDate = (value) => {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
+
+export default function RecentBookings({ bookings = {} }) {
   const [activeTab, setActiveTab] = useState(recentTabs[0].id);
-  const tab = recentTabs.find((item) => item.id === activeTab) || recentTabs[0];
+  const tabs = recentTabs.map((tab) => ({
+    ...tab,
+    rows: (bookings[tab.id] ?? []).slice(0, 5).map((row) => ({
+      id: row.orderId || row.id,
+      pickup: row.pickup || "—",
+      drop: row.dropoff || "—",
+      status: row.rideStatus,
+      date: formatDate(row.date),
+    })),
+  }));
+  const tab = tabs.find((item) => item.id === activeTab) || tabs[0];
   const showDrop = tab.showDrop !== false;
 
   return (
@@ -77,7 +84,7 @@ export default function RecentBookings() {
         })}
       </div>
 
-      <div className="mt-5 overflow-x-auto">
+      <div className="mt-5 overflow-x-auto pb-14">
         <table
           className={`w-full border-separate border-spacing-0 text-sm ${
             showDrop ? "min-w-[580px]" : "min-w-[440px]"
@@ -97,6 +104,16 @@ export default function RecentBookings() {
           </thead>
 
           <tbody>
+            {tab.rows.length === 0 && (
+              <tr>
+                <td
+                  colSpan={showDrop ? 5 : 4}
+                  className="border-b border-line-soft px-4 py-6 text-center text-ink-muted"
+                >
+                  No bookings yet.
+                </td>
+              </tr>
+            )}
             {tab.rows.map((row) => (
               <tr key={row.id} className="animate-fade-in transition-colors hover:bg-hover">
                 <td className="whitespace-nowrap border-b border-line-soft px-4 py-4 font-semibold text-ink">

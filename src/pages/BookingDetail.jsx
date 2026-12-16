@@ -46,6 +46,12 @@ const infoIcons = {
   distance2: Ruler,
   cargo: Package,
   pickupTime: Timer,
+  routeCities: Route,
+  travelSlot: Calendar,
+  scheduledPickup: Clock,
+  seatsInfo: Users,
+  pricingSource: Tag,
+  tollInfo: Wallet,
 };
 
 const heroIcons = { ruler: Ruler, clock: Clock };
@@ -141,12 +147,33 @@ export default function BookingDetail() {
         ? `${ride.estimated_distance_km} KM`
         : "",
     vehicle: ride.vehicle_type_code ? titleCase(ride.vehicle_type_code) : "—",
-    capacity: ride.vehicle_type_code ? titleCase(ride.vehicle_type_code) : "—",
+    capacity:
+      ride.vehicle_capacity !== undefined && ride.vehicle_capacity !== null
+        ? `${ride.vehicle_capacity} ${Number(ride.vehicle_capacity) === 1 ? "Seat" : "Seats"}`
+        : ride.vehicle_type_code
+          ? titleCase(ride.vehicle_type_code)
+          : "—",
     vehicleCharge: formatMoney(vertical.vehicle_base_charge),
     loaders: vertical.loaders_count !== undefined && vertical.loaders_count !== null ? String(vertical.loaders_count) : "—",
     loaderCharge: formatMoney(vertical.loaders_charge),
     cargo: vertical.cargo_description || "—",
     rideType: vertical.ride_type ? titleCase(vertical.ride_type) : "—",
+    routeCities:
+      vertical.origin_city_name && vertical.destination_city_name
+        ? `${vertical.origin_city_name} → ${vertical.destination_city_name}`
+        : "—",
+    travelSlot: vertical.travel_date
+      ? `${String(vertical.travel_date).slice(0, 10)}${vertical.departure_time_window ? ` (${vertical.departure_time_window})` : ""}`
+      : "—",
+    scheduledPickup: ride.scheduled_pickup_at ? formatDate(ride.scheduled_pickup_at) : "Immediate",
+    seatsInfo:
+      vertical.seats_requested !== undefined && vertical.seats_requested !== null
+        ? `${vertical.seats_requested} requested${vertical.seat_reservation_status === "reserved" ? ` (${vertical.seats_remaining ?? 0} left)` : ""}`
+        : "—",
+    pricingSource: vertical.pricing_source ? titleCase(vertical.pricing_source) : "—",
+    tollInfo: vertical.toll_mode
+      ? `${titleCase(vertical.toll_mode)} (${formatMoney(vertical.toll_amount ?? 0)})`
+      : "—",
     package: vertical.package_id ? "Rental Package" : "—",
     includedHours: vertical.booked_hours !== undefined && vertical.booked_hours !== null ? String(vertical.booked_hours) : "—",
     includedDistance: ride.estimated_distance_km ? `${ride.estimated_distance_km} KM` : "—",

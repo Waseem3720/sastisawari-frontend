@@ -28,6 +28,8 @@ const DispatchUsers = lazy(() => import("./pages/DispatchUsers.jsx"));
 const Roles = lazy(() => import("./pages/Roles.jsx"));
 const Employees = lazy(() => import("./pages/Employees.jsx"));
 const Services = lazy(() => import("./pages/Services.jsx"));
+const CabSettings = lazy(() => import("./pages/CabSettings.jsx"));
+const IntercitySettings = lazy(() => import("./pages/IntercitySettings.jsx"));
 const Zone = lazy(() => import("./pages/Zone.jsx"));
 const SurgeZones = lazy(() => import("./pages/SurgeZones.jsx"));
 const Onboarding = lazy(() => import("./pages/Onboarding.jsx"));
@@ -86,6 +88,8 @@ const handledPaths = [
   "/roles/all",
   "/roles/employees",
   "/services",
+  "/services/cab",
+  "/services/intercity",
   "/zones/zone",
   "/zones/surge",
   "/onboarding",
@@ -176,6 +180,8 @@ export default function App() {
           <Route path="/roles/employees" element={<Employees />} />
 
           <Route path="/services" element={<Services />} />
+          <Route path="/services/cab" element={<CabSettings />} />
+          <Route path="/services/intercity" element={<IntercitySettings />} />
 
           <Route path="/zones/zone" element={<Zone />} />
           <Route path="/zones/surge" element={<SurgeZones />} />
