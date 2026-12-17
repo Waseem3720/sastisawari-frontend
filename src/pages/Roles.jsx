@@ -15,18 +15,26 @@ const emptyPermissions = () =>
     return acc;
   }, {});
 
-const clonePermissions = (permissions) =>
-  roleModules.reduce((acc, module) => {
-    acc[module] = { ...permissions[module] };
+const clonePermissions = (permissions) => {
+  const source = permissions && typeof permissions === "object" ? permissions : {};
+  return roleModules.reduce((acc, module) => {
+    const entry = source[module] && typeof source[module] === "object" ? source[module] : {};
+    acc[module] = permissionActions.reduce((actions, action) => {
+      actions[action] = Boolean(entry[action]);
+      return actions;
+    }, {});
     return acc;
   }, {});
+};
 
-const countPermissions = (permissions) =>
-  roleModules.reduce(
+const countPermissions = (permissions) => {
+  const source = permissions && typeof permissions === "object" ? permissions : {};
+  return roleModules.reduce(
     (total, module) =>
-      total + permissionActions.filter((action) => permissions[module][action]).length,
+      total + permissionActions.filter((action) => Boolean(source[module]?.[action])).length,
     0
   );
+};
 
 function PermissionCell({ checked, disabled, onChange, label }) {
   return (
@@ -44,9 +52,10 @@ function PermissionCell({ checked, disabled, onChange, label }) {
 function PermissionsModal({ role, onClose, onSave }) {
   const [draft, setDraft] = useState(() => clonePermissions(role.permissions));
 
-  const locked = Boolean(role.fullAccess);
+  const locked = Boolean(role.fullAccess ?? role.has_full_access);
+  const isProtected = Boolean(role.protected ?? role.is_protected);
   const allChecked = roleModules.every((module) =>
-    permissionActions.every((action) => draft[module][action])
+    permissionActions.every((action) => Boolean(draft[module]?.[action]))
   );
 
   const toggleAll = () => {
@@ -80,13 +89,13 @@ function PermissionsModal({ role, onClose, onSave }) {
         <div className="flex flex-none items-center justify-between gap-3 border-b border-line bg-input px-6 py-4">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-lg font-bold text-ink">Permissions — {role.name}</h3>
-            {role.fullAccess ? (
+            {locked ? (
               <span className="flex items-center gap-1.5 rounded-full bg-red-bg px-3 py-1 text-[12px] font-bold text-red-text">
                 <ShieldCheck size={14} />
                 Full Access
               </span>
             ) : (
-              role.protected && (
+              isProtected && (
                 <span className="flex items-center gap-1.5 rounded-full bg-blue-bg px-3 py-1 text-[12px] font-bold text-blue-text">
                   <Lock size={13} />
                   Protected
@@ -164,7 +173,7 @@ function PermissionsModal({ role, onClose, onSave }) {
                         className="border-b border-line px-4 py-3 text-center"
                       >
                         <PermissionCell
-                          checked={draft[module][action]}
+                          checked={Boolean(draft[module]?.[action])}
                           disabled={locked}
                           onChange={() => toggle(module, action)}
                           label={`${action} ${module}`}
@@ -336,28 +345,31 @@ export default function Roles() {
             </thead>
 
             <tbody>
-              {roles.map((role) => (
+              {roles.map((role) => {
+                const isFullAccess = Boolean(role.fullAccess ?? role.has_full_access);
+                const isProtected = Boolean(role.protected ?? role.is_protected);
+                return (
                 <tr key={role.id} className="transition hover:bg-hover">
                   <td className="border-b border-line-soft px-4 py-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-ink">{role.name}</p>
-                      {role.fullAccess && (
+                      {isFullAccess && (
                         <span className="rounded-full bg-red-bg px-2.5 py-0.5 text-[11px] font-bold text-red-text">
                           Full Access
                         </span>
                       )}
-                      {role.protected && !role.fullAccess && (
+                      {isProtected && !isFullAccess && (
                         <span className="flex items-center gap-1 rounded-full bg-blue-bg px-2.5 py-0.5 text-[11px] font-bold text-blue-text">
                           <Lock size={11} />
                           Protected
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-[13px] text-ink-muted">{role.description}</p>
+                    <p className="mt-1 text-[13px] text-ink-muted">{role.description || "No description added"}</p>
                   </td>
 
                   <td className="whitespace-nowrap border-b border-line-soft px-4 py-4 text-ink-soft">
-                    {role.fullAccess
+                    {isFullAccess
                       ? "All modules"
                       : `${countPermissions(role.permissions)} permissions`}
                   </td>
@@ -373,7 +385,8 @@ export default function Roles() {
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

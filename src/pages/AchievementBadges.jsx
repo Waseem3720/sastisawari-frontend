@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api/client.js";
 import { createCollection, useCollectionItems } from "../api/collection.js";
 import PageHero from "../components/PageHero.jsx";
 import { confirmDelete } from "../store/confirmStore.js";
+import { showToast } from "../store/toastStore.js";
 import { Link } from "react-router-dom";
 import {
   BadgeCheck,
@@ -323,8 +325,13 @@ function AchievementBadgeModal({ mode, badge, onClose, onSave }) {
   });
   const [error, setError] = useState("");
 
-  const category = categoryOf(form.category);
-  const CategoryIcon = categoryIcons[form.category];
+  const category = categoryOf(form.category) ?? {
+    label: "Completed Rides",
+    operator: "≥",
+    conditionLabel: "Completed Rides",
+    unit: "rides",
+  };
+  const CategoryIcon = categoryIcons[form.category] ?? Car;
 
   const submit = (event) => {
     event.preventDefault();
@@ -494,31 +501,87 @@ export default function AchievementBadges() {
   const [badges, setBadges] = useState({ performance: [], achievement: [] });
   const [tab, setTab] = useState("performance");
   const [systemOn, setSystemOn] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
 
-  const saveBadge = (values) => {
-    setBadges((current) => {
-      if (modal.mode === "edit") {
-        return {
-          ...current,
-          [tab]: current[tab].map((badge) =>
-            badge.id === modal.badge.id ? { ...badge, ...values } : badge
-          ),
-        };
-      }
+  useEffect(() => {
+    let alive = true;
+    api
+      .get("/admin/rewards/badges")
+      .then((res) => {
+        if (!alive) return;
+        setSystemOn(res?.system_enabled !== false);
+        setBadges({
+          performance: Array.isArray(res?.performance) ? res.performance : [],
+          achievement: Array.isArray(res?.achievement) ? res.achievement : [],
+        });
+      })
+      .catch((err) => {
+        if (alive) showToast(err?.message || "Failed to load achievement badges", "error");
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-      return {
-        ...current,
-        [tab]: [...current[tab], { ...values, id: `badge-${tab}-${Date.now().toString(36)}` }],
-      };
-    });
+  const toggleSystem = async () => {
+    const next = !systemOn;
+    setSystemOn(next);
+    try {
+      const res = await api.put("/admin/rewards/badges/system", { enabled: next });
+      setSystemOn(res?.system_enabled !== false);
+      showToast(`Achievement badge system ${next ? "enabled" : "disabled"}`);
+    } catch (err) {
+      setSystemOn(!next);
+      showToast(err?.message || "Failed to update achievement badge system", "error");
+    }
   };
 
-  const removeBadge = (id) =>
-    setBadges((current) => ({
-      ...current,
-      [tab]: current[tab].filter((badge) => badge.id !== id),
-    }));
+  const saveBadge = async (values) => {
+    try {
+      if (modal.mode === "edit") {
+        const updated = await api.put(`/admin/rewards/badges/${modal.badge.id}`, {
+          ...values,
+          badgeType: tab,
+        });
+        setBadges((current) => ({
+          ...current,
+          [tab]: current[tab].map((badge) =>
+            badge.id === modal.badge.id ? updated : badge
+          ),
+        }));
+        showToast("Badge updated");
+      } else {
+        const created = await api.post("/admin/rewards/badges", {
+          ...values,
+          badgeType: tab,
+        });
+        setBadges((current) => ({
+          ...current,
+          [tab]: [...current[tab], created],
+        }));
+        showToast("Badge created");
+      }
+    } catch (err) {
+      showToast(err?.message || "Failed to save badge", "error");
+    }
+  };
+
+  const removeBadge = async (id) => {
+    try {
+      await api.delete(`/admin/rewards/badges/${id}`);
+      setBadges((current) => ({
+        ...current,
+        [tab]: current[tab].filter((badge) => badge.id !== id),
+      }));
+      showToast("Badge deleted");
+    } catch (err) {
+      showToast(err?.message || "Failed to delete badge", "error");
+    }
+  };
 
   const performanceColumns = [
     "Icon",
@@ -613,7 +676,7 @@ export default function AchievementBadges() {
           <div className="ml-auto flex flex-col items-center gap-1">
             <button
               type="button"
-              onClick={() => setSystemOn((current) => !current)}
+              onClick={toggleSystem}
               role="switch"
               aria-checked={systemOn}
               aria-label="Toggle achievement badge system"
@@ -724,7 +787,7 @@ export default function AchievementBadges() {
                       <span className="mx-auto mb-2 grid size-12 place-items-center rounded-xl bg-input text-ink-muted">
                         <ImageIcon size={22} />
                       </span>
-                      No badges yet. Use “New Badge” to add one.
+                      No {loading ? "badges loaded yet..." : "badges yet. Use “New Badge” to add one."}
                     </td>
                   </tr>
                 )}

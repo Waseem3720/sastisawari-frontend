@@ -36,7 +36,6 @@ import { useDriversStore } from "../store/driverStore";
 import { api } from "../api/client.js";
 import { showToast } from "../store/toastStore.js";
 import EmptyPage from "./EmptyPage.jsx";
-import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
 import { formatRs } from "../utils/format.js";
 
 const tabs = [
@@ -545,8 +544,12 @@ export default function DriverDetail() {
   const [previewDoc, setPreviewDoc] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [verifyingDocId, setVerifyingDocId] = useState(null);
+  const [verifyingBank, setVerifyingBank] = useState(false);
+  const [driverBookings, setDriverBookings] = useState(null);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
 
-  /* GET /admin/drivers/:id — hydrate vehicle, KYC documents, and driver fallback. */
+  /* GET /admin/drivers/:id — hydrate vehicle, KYC documents, wallet ledger, subscriptions, and driver detail. */
   useEffect(() => {
     let alive = true;
     setVehicleLoading(true);
@@ -564,24 +567,68 @@ export default function DriverDetail() {
         if (response?.driver) {
           const d = response.driver;
           const statusStr = String(d.approval_status || "pending");
+          const rawGender = String(d.gender_formatted || d.gender || "").trim();
+          const formattedGender = rawGender
+            ? rawGender.charAt(0).toUpperCase() + rawGender.slice(1)
+            : "—";
+          const sub = response?.subscription ?? d.subscription ?? {
+            status: "Inactive",
+            planName: "—",
+            start: null,
+            end: null,
+            amount: 0,
+            paymentMethod: "—",
+          };
+          const subHistory = Array.isArray(response?.subscription_history)
+            ? response.subscription_history
+            : [];
+          const walletSummary = response?.wallet_summary ?? null;
+          const walletTransactions = Array.isArray(response?.wallet_transactions)
+            ? response.wallet_transactions
+            : [];
+          const withdrawalSummary = response?.withdrawal_summary ?? null;
+          const withdrawalsList = Array.isArray(response?.withdrawals)
+            ? response.withdrawals
+            : [];
+          const bankDetail = response?.bank ?? d.bank ?? null;
+          const incentiveSummary = response?.incentive_summary ?? null;
+          const incentiveDistributions = Array.isArray(response?.incentive_distributions)
+            ? response.incentive_distributions
+            : [];
+          const referralStats = response?.referral_stats ?? null;
+          const referralUplines = Array.isArray(response?.referral_uplines)
+            ? response.referral_uplines
+            : [];
+          const achievementsData = response?.achievements ?? d.achievements ?? null;
           setDetailDriver({
             ...d,
             name: d.full_name || "Unnamed Driver",
             phone: d.phone_number || "—",
             email: d.email || "—",
             image: d.avatar_url || "",
-            gender: d.gender || "—",
+            gender: formattedGender,
             online: Boolean(d.is_online),
             verified: Boolean(d.is_driver_verified),
-            active: true,
+            active: d.user_status ? d.user_status === "active" : Boolean(d.active),
             status: statusStr.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
             rating: Number(d.rating_avg || 0),
             rides: d.total_trips_completed || 0,
             earnings: 0,
-            walletBalance: 0,
+            walletBalance: Number(walletSummary?.balance ?? d.wallet_balance ?? 0),
+            walletSummary,
+            walletTx: walletTransactions,
+            withdrawalSummary,
+            withdrawals: withdrawalsList,
+            bank: bankDetail,
+            incentiveSummary,
+            incentiveDistributions,
+            referralStats,
+            referralUplines,
+            achievements: achievementsData,
             memberSince: d.created_at,
-            loginType: "OTP",
-            subscription: { status: "Inactive", planName: "—", start: "—", end: "—", amount: 0 },
+            loginType: d.login_type || "OTP",
+            subscription: sub,
+            subscriptionHistory: subHistory,
           });
         }
       })
@@ -601,53 +648,83 @@ export default function DriverDetail() {
     return () => {
       alive = false;
     };
-  }, [id]);
+  }, [id, refreshTick]);
 
-  const driver = storeDriver ?? detailDriver;
+  const driver = useMemo(
+    () => (detailDriver ? { ...(storeDriver ?? {}), ...detailDriver } : storeDriver),
+    [storeDriver, detailDriver]
+  );
+
+  const driverUserId = driver?.user_id || null;
+
+  useEffect(() => {
+    if (!driverUserId) return undefined;
+    let alive = true;
+    setBookingsLoading(true);
+    api
+      .get(`/admin/bookings/driver/${driverUserId}`)
+      .then((res) => {
+        if (!alive) return;
+        setDriverBookings(res || null);
+        const s = res?.summary;
+        if (s) {
+          const totalR = Number(s.total_rides || 0);
+          const completedR = Number(s.completed_rides || 0);
+          const cancelledR = Number(s.cancelled_rides || 0);
+          const totalE = Number(s.total_earnings || 0);
+          const cancelPct = totalR > 0 ? Number(((cancelledR / totalR) * 100).toFixed(2)) : 0;
+          api
+            .get(`/admin/drivers/${id}/achievements?rides=${completedR}&earnings=${totalE}&cancel_rate=${cancelPct}`)
+            .then((ach) => {
+              if (!alive || !ach) return;
+              setDetailDriver((current) => (current ? { ...current, achievements: ach } : current));
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setDriverBookings(null);
+      })
+      .finally(() => {
+        if (alive) setBookingsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [driverUserId, refreshTick]);
 
   const driverRides = useMemo(() => {
-    if (!driver) return {};
+    const empty = { cab: [], "city-to-city": [], parcel: [], freight: [], rental: [] };
+    const byType = driverBookings?.rides_by_type;
+    if (!byType) return empty;
+    return {
+      cab: Array.isArray(byType.cab) ? byType.cab : [],
+      "city-to-city": Array.isArray(byType["city-to-city"]) ? byType["city-to-city"] : [],
+      parcel: Array.isArray(byType.parcel) ? byType.parcel : [],
+      freight: Array.isArray(byType.freight) ? byType.freight : [],
+      rental: Array.isArray(byType.rental) ? byType.rental : [],
+    };
+  }, [driverBookings]);
 
-    const result = {};
-    /* Sirf usi driver ki asli rides — pehle index % rows.length se banayi jati thin (BUG-34) */
-    bookingTabs.forEach((tab) => {
-      const rows = bookingHistory[tab.id].rows.filter(
-        (row) => row.driver === driver.name
-      );
-      const count = driver.ridesByType?.[tab.id] ?? 0;
-      result[tab.id] = count > 0 ? rows.slice(0, count) : rows;
-    });
-    return result;
-  }, [driver]);
-
-  /* Ride-wise incentive tree — har service ke rides ka incentive level */
-  const incentiveTree = useMemo(() => {
-    const rates = { cab: 8, "city-to-city": 10, parcel: 6, rental: 7 };
-
-    return bookingTabs.map((tab) => {
-      const rows = driverRides[tab.id] ?? [];
-      const percent = rates[tab.id] ?? 5;
-      const rides = rows.map((row) => {
-        const total = Number(String(row.total).replace(/[^0-9.]/g, "")) || 0;
-        return {
-          id: row.orderId,
-          date: row.date,
-          rideStatus: row.rideStatus,
-          percent,
-          amount: Math.round((total * percent) / 100),
-        };
-      });
-
-      return {
-        id: tab.id,
-        label: tab.label,
-        rides,
-        total: rides.reduce((sum, ride) => sum + ride.amount, 0),
-      };
-    });
-  }, [driverRides]);
-
-  const incentiveTotal = incentiveTree.reduce((sum, node) => sum + node.total, 0);
+  const incentiveSummary = driver?.incentiveSummary ?? {
+    total_earned: 0,
+    qualified_count: 0,
+    withheld_count: 0,
+    total_distributions: 0,
+    by_level: [],
+  };
+  const incentiveDistributions = Array.isArray(driver?.incentiveDistributions)
+    ? driver.incentiveDistributions
+    : [];
+  const referralStats = driver?.referralStats ?? {
+    direct_referrals_count: 0,
+    total_downlines_count: 0,
+    uplines_count: 0,
+  };
+  const referralUplines = Array.isArray(driver?.referralUplines)
+    ? driver.referralUplines
+    : [];
 
   if (!driver && documentsLoading) {
     return (
@@ -659,21 +736,54 @@ export default function DriverDetail() {
   if (!driver) return <EmptyPage title="Driver not found" section="404" />;
 
   const walletTx = driver.walletTx ?? [];
-  const inflow = walletTx
-    .filter((tx) => tx.type === "credit")
-    .reduce((sum, tx) => sum + tx.amount, 0);
-  const outflow = walletTx
-    .filter((tx) => tx.type === "debit")
-    .reduce((sum, tx) => sum + tx.amount, 0);
+  const walletSummary = driver.walletSummary ?? null;
+  const creditCount = walletSummary
+    ? Number(walletSummary.credit_count ?? 0)
+    : walletTx.filter((tx) => tx.type === "credit").length;
+  const debitCount = walletSummary
+    ? Number(walletSummary.debit_count ?? 0)
+    : walletTx.filter((tx) => tx.type === "debit").length;
+  const inflow = walletSummary
+    ? Number(walletSummary.inflow ?? 0)
+    : walletTx
+        .filter((tx) => tx.type === "credit")
+        .reduce((sum, tx) => sum + tx.amount, 0);
+  const outflow = walletSummary
+    ? Number(walletSummary.outflow ?? 0)
+    : walletTx
+        .filter((tx) => tx.type === "debit")
+        .reduce((sum, tx) => sum + tx.amount, 0);
+  const totalTxCount = walletSummary
+    ? Number(walletSummary.total_transactions ?? walletTx.length)
+    : walletTx.length;
 
   const withdrawals = driver.withdrawals ?? [];
-  const withdrawalTotal = withdrawals.reduce((sum, item) => sum + item.amount, 0);
-  const approvedTotal = withdrawals
-    .filter((item) => item.status === "Approved")
-    .reduce((sum, item) => sum + item.amount, 0);
-  const pendingCount = withdrawals.filter((item) => item.status === "Pending").length;
-  const approvedCount = withdrawals.filter((item) => item.status === "Approved").length;
-  const rejectedCount = withdrawals.filter((item) => item.status === "Rejected").length;
+  const withdrawalSummary = driver.withdrawalSummary ?? null;
+  const withdrawalTotal = withdrawalSummary
+    ? Number(withdrawalSummary.total_amount ?? 0)
+    : withdrawals.reduce((sum, item) => sum + item.amount, 0);
+  const approvedTotal = withdrawalSummary
+    ? Number(withdrawalSummary.approved_amount ?? 0)
+    : withdrawals
+        .filter((item) => item.status === "Approved")
+        .reduce((sum, item) => sum + item.amount, 0);
+  const pendingTotal = withdrawalSummary
+    ? Number(withdrawalSummary.pending_amount ?? 0)
+    : withdrawals
+        .filter((item) => item.status === "Pending")
+        .reduce((sum, item) => sum + item.amount, 0);
+  const totalWithdrawalCount = withdrawalSummary
+    ? Number(withdrawalSummary.total_count ?? withdrawals.length)
+    : withdrawals.length;
+  const pendingCount = withdrawalSummary
+    ? Number(withdrawalSummary.pending_count ?? 0)
+    : withdrawals.filter((item) => item.status === "Pending").length;
+  const approvedCount = withdrawalSummary
+    ? Number(withdrawalSummary.approved_count ?? 0)
+    : withdrawals.filter((item) => item.status === "Approved").length;
+  const rejectedCount = withdrawalSummary
+    ? Number(withdrawalSummary.rejected_count ?? 0)
+    : withdrawals.filter((item) => item.status === "Rejected").length;
 
   const documents = documentRows;
   const approvedDocs = documents.filter((doc) => normalizeDocStatus(doc) === "approved").length;
@@ -706,13 +816,53 @@ export default function DriverDetail() {
     }
   };
 
-  const failedRides = Object.values(driverRides)
-    .flat()
-    .filter((row) => row.rideStatus === "Cancelled" || row.rideStatus === "Rejected").length;
-  const totalRides = Object.values(driverRides).flat().length;
-  const cancelledPercent = totalRides ? (failedRides / totalRides) * 100 : 0;
+  const toggleBankVerification = async (nextVerified) => {
+    setVerifyingBank(true);
+    try {
+      const res = await api.post(`/admin/drivers/${id}/bank/verify`, { verified: nextVerified });
+      if (res?.bank) {
+        setDetailDriver((current) => (current ? { ...current, bank: res.bank } : current));
+      }
+      showToast(nextVerified ? "Bank account verified" : "Bank account marked unverified");
+    } catch (err) {
+      showToast(err?.message || "Failed to update bank verification", "error");
+    } finally {
+      setVerifyingBank(false);
+    }
+  };
 
-  const activePlan = driver.subscription.status === "Active";
+  const bookingSummary = driverBookings?.summary ?? null;
+  const failedRides = bookingSummary
+    ? Number(bookingSummary.cancelled_rides ?? 0)
+    : Object.values(driverRides)
+        .flat()
+        .filter((row) => /cancelled|rejected/i.test(String(row.rideStatus || ""))).length;
+  const totalRides = bookingSummary
+    ? Number(bookingSummary.total_rides ?? 0)
+    : Object.values(driverRides).flat().length;
+  const cancelledPercent = totalRides ? (failedRides / totalRides) * 100 : 0;
+  const displayEarnings = bookingSummary
+    ? Number(bookingSummary.total_earnings ?? 0)
+    : Number(driver.earnings ?? 0);
+  const displayRidesCount = bookingSummary
+    ? Number(bookingSummary.completed_rides ?? driver.rides ?? 0)
+    : Number(driver.rides ?? 0);
+
+  const subscription = driver.subscription ?? {
+    status: "Inactive",
+    planName: "—",
+    start: null,
+    end: null,
+    amount: 0,
+    paymentMethod: "—",
+  };
+  const subscriptionHistory =
+    Array.isArray(driver.subscriptionHistory) && driver.subscriptionHistory.length > 0
+      ? driver.subscriptionHistory
+      : subscription.planName && subscription.planName !== "—"
+        ? [subscription]
+        : [];
+  const activePlan = subscription.status === "Active";
   const vehicle = {
     brand: vehicleRow?.brand_name ?? "",
     model: vehicleRow?.model_name ?? "",
@@ -724,7 +874,14 @@ export default function DriverDetail() {
     hasVehicle: Boolean(vehicleRow),
   };
   const bank = driver.bank ?? {};
-  const achievements = { badgesEarned: 0, badgesTotal: 0, ...(driver.achievements ?? {}) };
+  const achievements = {
+    systemEnabled: true,
+    badgesEarned: 0,
+    badgesTotal: 0,
+    earnedBadges: [],
+    ...(driver.achievements ?? {}),
+  };
+  const earnedBadges = Array.isArray(achievements.earnedBadges) ? achievements.earnedBadges : [];
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
@@ -815,7 +972,7 @@ export default function DriverDetail() {
                 <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-green-text">
                   Earnings
                 </p>
-                <p className="text-sm font-bold text-green-text">{formatRs(driver.earnings)}</p>
+                <p className="text-sm font-bold text-green-text">{formatRs(displayEarnings)}</p>
               </div>
             </div>
 
@@ -827,7 +984,7 @@ export default function DriverDetail() {
                 <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-blue-text">
                   Rides
                 </p>
-                <p className="text-sm font-bold text-blue-text">{driver.rides}</p>
+                <p className="text-sm font-bold text-blue-text">{displayRidesCount}</p>
               </div>
             </div>
 
@@ -870,8 +1027,8 @@ export default function DriverDetail() {
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <InfoBox icon={Mail} label="Email" value={driver.email} />
             <InfoBox icon={Phone} label="Phone" value={driver.phone} />
-            <InfoBox icon={Users} label="Gender" value={driver.gender} />
-            <InfoBox icon={LoginIcon} label="Login Type" value={driver.loginType} />
+            <InfoBox icon={Users} label="Gender" value={driver.gender || "—"} />
+            <InfoBox icon={LoginIcon} label="Login Type" value={driver.loginType || "OTP"} />
             <InfoBox
               icon={Clock}
               label="Online"
@@ -892,7 +1049,7 @@ export default function DriverDetail() {
             />
             <InfoBox icon={CreditCard} label="Status" value={driver.status} />
             <InfoBox icon={Star} label="Rating" value={driver.rating.toFixed(1)} />
-            <InfoBox icon={Gift} label="Subscription Plan" value={driver.subscription.planName} />
+            <InfoBox icon={Gift} label="Subscription Plan" value={subscription.planName || "—"} />
             <InfoBox icon={Calendar} label="Member Since" value={driver.memberSince} />
           </div>
         </Card>
@@ -942,20 +1099,20 @@ export default function DriverDetail() {
               icon={ArrowDownLeft}
               label="Inflow"
               value={formatRs(inflow)}
-              sub={`${walletTx.filter((tx) => tx.type === "credit").length} credits`}
+              sub={`${creditCount} credits`}
               tone="bg-green-bg text-green-text"
             />
             <StatTile
               icon={ArrowUpRight}
               label="Outflow"
               value={formatRs(outflow)}
-              sub={`${walletTx.filter((tx) => tx.type === "debit").length} debits`}
+              sub={`${debitCount} debits`}
               tone="bg-red-bg text-red-text"
             />
             <StatTile
               icon={Receipt}
               label="Transactions"
-              value={String(walletTx.length)}
+              value={String(totalTxCount)}
               sub="Lifetime"
               tone="bg-blue-bg text-blue-text"
             />
@@ -987,9 +1144,9 @@ export default function DriverDetail() {
                     key={tx.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
                   >
-                    <span className="flex items-center gap-2.5 font-semibold text-ink">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <span
-                        className={`grid size-8 place-items-center rounded-lg ${
+                        className={`grid size-8 flex-none place-items-center rounded-lg ${
                           tx.type === "credit"
                             ? "bg-green-bg text-green-text"
                             : "bg-red-bg text-red-text"
@@ -997,9 +1154,19 @@ export default function DriverDetail() {
                       >
                         {tx.type === "credit" ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
                       </span>
-                      {tx.note}
-                    </span>
-                    <span className="text-ink-muted">{tx.date}</span>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink">{tx.note}</p>
+                        {tx.category && (
+                          <p className="text-[11.5px] text-ink-muted">
+                            {formatDocumentType(tx.category)}
+                            {tx.balanceAfter !== undefined && tx.balanceAfter !== null
+                              ? ` · Bal: ${formatRs(tx.balanceAfter)}`
+                              : ""}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    <span className="text-xs text-ink-muted">{formatDocumentDate(tx.date)}</span>
                     <span
                       className={`font-bold ${
                         tx.type === "credit" ? "text-green-text" : "text-red-text"
@@ -1023,7 +1190,7 @@ export default function DriverDetail() {
               icon={Banknote}
               label="Total Requested"
               value={formatRs(withdrawalTotal)}
-              sub={`${withdrawals.length} requests`}
+              sub={`${totalWithdrawalCount} requests`}
               tone="bg-blue-bg text-blue-text"
             />
             <StatTile
@@ -1036,7 +1203,7 @@ export default function DriverDetail() {
             <StatTile
               icon={Clock}
               label="Pending"
-              value={formatRs(withdrawalTotal - approvedTotal)}
+              value={formatRs(pendingTotal)}
               sub={`${pendingCount} pending · ${rejectedCount} rejected`}
               tone="bg-amber-bg text-amber-text"
             />
@@ -1054,13 +1221,25 @@ export default function DriverDetail() {
                   key={item.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
                 >
-                  <span className="flex items-center gap-2.5 font-semibold text-ink">
-                    <span className="grid size-8 place-items-center rounded-lg bg-amber-bg text-amber-text">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="grid size-8 flex-none place-items-center rounded-lg bg-amber-bg text-amber-text">
                       <Banknote size={15} />
                     </span>
-                    {item.method}
-                  </span>
-                  <span className="text-ink-muted">{item.date}</span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-ink">{item.method}</p>
+                      {(item.accountTitle || item.accountNumberIban) && (
+                        <p className="truncate text-[11.5px] text-ink-muted">
+                          {[item.accountTitle, item.accountNumberIban].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                      {item.rejectionReason && (
+                        <p className="truncate text-[11.5px] text-red-text">
+                          Reason: {item.rejectionReason}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs text-ink-muted">{formatDocumentDate(item.date)}</span>
                   <span className="flex items-center gap-3">
                     <span className="font-bold text-ink">{formatRs(item.amount)}</span>
                     <span
@@ -1090,7 +1269,7 @@ export default function DriverDetail() {
                 Current Plan
               </p>
               <p className="text-lg font-bold text-ink">
-                {activePlan ? driver.subscription.planName : "No active plan"}
+                {activePlan ? subscription.planName : "No active plan"}
               </p>
             </div>
             <div className="ml-auto flex flex-wrap items-center gap-6">
@@ -1099,7 +1278,7 @@ export default function DriverDetail() {
                   Expires
                 </p>
                 <p className="text-sm font-semibold text-ink">
-                  {activePlan ? driver.subscription.end.split(" ").slice(0, 3).join(" ") : "—"}
+                  {activePlan && subscription.end ? formatDocumentDate(subscription.end) : "—"}
                 </p>
               </div>
               <div>
@@ -1107,7 +1286,7 @@ export default function DriverDetail() {
                   Amount
                 </p>
                 <p className="text-sm font-semibold text-ink">
-                  {activePlan ? formatRs(driver.subscription.amount) : "—"}
+                  {activePlan ? formatRs(subscription.amount) : "—"}
                 </p>
               </div>
               <span
@@ -1115,46 +1294,55 @@ export default function DriverDetail() {
                   activePlan ? "bg-green-bg text-green-text" : "bg-input text-ink-muted"
                 }`}
               >
-                {activePlan ? "Active" : "Inactive"}
+                {subscription.status || "Inactive"}
               </span>
             </div>
           </div>
 
-          <div className="mt-5 overflow-x-auto rounded-xl bg-table-head">
-            <table className="w-full min-w-[640px] text-sm">
-              <thead>
-                <tr>
-                  {["Plan Name", "Start Date", "End Date", "Amount", "Status"].map((label) => (
-                    <th key={label} className="px-4 py-3 text-left font-semibold text-ink">
-                      {label}
-                    </th>
+          {subscriptionHistory.length === 0 ? (
+            <div className="mt-5 flex flex-col items-center justify-center gap-2 py-8 text-center">
+              <CreditCard size={24} className="text-ink-muted" />
+              <p className="text-sm text-ink-muted">No subscription plans purchased yet</p>
+            </div>
+          ) : (
+            <div className="mt-5 overflow-x-auto rounded-xl bg-table-head">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr>
+                    {["Plan Name", "Start Date", "End Date", "Amount", "Status"].map((label) => (
+                      <th key={label} className="px-4 py-3 text-left font-semibold text-ink">
+                        {label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {subscriptionHistory.map((item, idx) => (
+                    <tr key={item.id || `${item.planName}-${idx}`} className="bg-surface">
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-ink">{item.planName || "—"}</p>
+                        <p className="text-[12px] text-ink-muted">{item.paymentMethod || "—"}</p>
+                      </td>
+                      <td className="px-4 py-3 text-ink-soft">{formatDocumentDate(item.start)}</td>
+                      <td className="px-4 py-3 text-ink-soft">{formatDocumentDate(item.end)}</td>
+                      <td className="px-4 py-3 font-semibold text-ink">
+                        {formatRs(item.amount || 0)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${statusTone(
+                            item.status
+                          )}`}
+                        >
+                          {item.status}
+                        </span>
+                      </td>
+                    </tr>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="bg-surface">
-                  <td className="px-4 py-3">
-                    <p className="font-semibold text-ink">{driver.subscription.planName}</p>
-                    <p className="text-[12px] text-ink-muted">Wallet</p>
-                  </td>
-                  <td className="px-4 py-3 text-ink-soft">{driver.subscription.start}</td>
-                  <td className="px-4 py-3 text-ink-soft">{driver.subscription.end}</td>
-                  <td className="px-4 py-3 font-semibold text-ink">
-                    {formatRs(driver.subscription.amount)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold ${statusTone(
-                        driver.subscription.status
-                      )}`}
-                    >
-                      {driver.subscription.status}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
 
@@ -1307,7 +1495,32 @@ export default function DriverDetail() {
 
       {/* bank */}
       {activeTab === "bank" && (
-        <Card accent="bg-teal-text" title="Bank Account" subtitle="Payout account of this driver">
+        <Card
+          accent="bg-teal-text"
+          title="Bank Account"
+          subtitle="Payout account of this driver"
+          action={
+            bank.source === "bank_account" ? (
+              <button
+                type="button"
+                disabled={verifyingBank}
+                onClick={() => toggleBankVerification(!bank.verified)}
+                className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${
+                  bank.verified
+                    ? "bg-input text-ink hover:bg-line"
+                    : "bg-brand text-white shadow-md shadow-brand/25 hover:bg-brand-dark"
+                }`}
+              >
+                <ShieldCheck size={15} />
+                {verifyingBank
+                  ? "Saving…"
+                  : bank.verified
+                    ? "Mark Unverified"
+                    : "Verify Bank"}
+              </button>
+            ) : null
+          }
+        >
           <div className="relative mt-5 flex flex-wrap items-center gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-ink via-brand-dark to-brand p-5 text-white shadow-lg shadow-brand/20">
             <span className="pointer-events-none absolute -bottom-14 -right-8 size-44 rounded-full bg-white/10" />
             <span className="relative grid size-12 flex-none place-items-center rounded-xl bg-white/20">
@@ -1319,9 +1532,16 @@ export default function DriverDetail() {
               </p>
               <p className="truncate text-lg font-bold">{bank.accountTitle || "—"}</p>
             </div>
-            <span className="relative ml-auto rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-semibold text-white">
-              {bank.verified ? "Verified" : "Not verified"}
-            </span>
+            <div className="relative ml-auto flex items-center gap-2">
+              {bank.source === "payout_request" && (
+                <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/90">
+                  From payout request
+                </span>
+              )}
+              <span className="rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-semibold text-white">
+                {bank.verified ? "Verified" : "Not verified"}
+              </span>
+            </div>
           </div>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -1371,7 +1591,11 @@ export default function DriverDetail() {
             })}
           </div>
 
-          {driverRides[bookingTab]?.length === 0 ? (
+          {bookingsLoading ? (
+            <div className="mt-8 flex items-center justify-center gap-2 py-10 text-sm text-ink-muted">
+              <Loader2 size={18} className="animate-spin" /> Loading driver rides…
+            </div>
+          ) : driverRides[bookingTab]?.length === 0 ? (
             <div className="mt-8 flex flex-col items-center justify-center gap-2 py-10 text-center">
               <Car size={26} className="text-ink-muted" />
               <p className="text-sm text-ink-muted">No {bookingTab} rides yet</p>
@@ -1403,7 +1627,7 @@ export default function DriverDetail() {
                         </Link>
                       </td>
                       <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink-soft">
-                        {row.date}
+                        {formatDocumentDate(row.date)}
                       </td>
                       <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
                         {row.customer}
@@ -1412,7 +1636,7 @@ export default function DriverDetail() {
                         {row.rideStatus}
                       </td>
                       <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 font-semibold text-ink">
-                        {row.total}
+                        {formatRs(row.total)}
                       </td>
                     </tr>
                   ))}
@@ -1425,70 +1649,142 @@ export default function DriverDetail() {
 
       {/* incentive */}
       {activeTab === "incentive" && (
-        <Card
-          accent="bg-violet-text"
-          title="Driver Incentive"
-          subtitle="Ride-wise incentive tree of this driver"
-        >
-          <div className="mt-5 rounded-xl border border-line p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-lg bg-violet-bg text-violet-text">
-                <Gift size={18} />
-              </span>
-              <div>
-                <p className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
-                  Total Incentive
-                </p>
-                <p className="text-base font-bold text-ink">{formatRs(incentiveTotal)}</p>
-              </div>
-              <span className="ml-auto rounded-full bg-violet-bg px-3 py-1 text-[11.5px] font-semibold text-violet-text">
-                {incentiveTree.reduce((sum, node) => sum + node.rides.length, 0)} rides
-              </span>
-            </div>
-
-            <ul className="mt-5 space-y-4 border-l border-dashed border-line pl-4">
-              {incentiveTree.map((node) => (
-                <li key={node.id}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="size-2 flex-none rounded-full bg-brand" />
-                    <p className="text-sm font-bold text-ink">{node.label}</p>
-                    <span className="rounded-full bg-input px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
-                      {node.rides.length} rides
-                    </span>
-                    <span className="ml-auto text-sm font-bold text-green-text">
-                      {formatRs(node.total)}
-                    </span>
-                  </div>
-
-                  <ul className="mt-2 space-y-1.5 border-l border-dashed border-line pl-4">
-                    {node.rides.map((ride) => (
-                      <li
-                        key={ride.id}
-                        className="flex flex-wrap items-center gap-2 rounded-lg bg-input px-3 py-2 text-[12.5px] transition hover:bg-hover"
-                      >
-                        <span className="font-semibold text-ink">{ride.id}</span>
-                        <span className="text-ink-muted">{ride.date}</span>
-                        <span className="text-[11.5px] text-ink-muted">{ride.rideStatus}</span>
-                        <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-soft">
-                          {ride.percent}%
-                        </span>
-                        <span className="ml-auto font-semibold text-green-text">
-                          {formatRs(ride.amount)}
-                        </span>
-                      </li>
-                    ))}
-
-                    {node.rides.length === 0 && (
-                      <li className="rounded-lg bg-input px-3 py-2 text-[12.5px] text-ink-muted">
-                        No rides yet
-                      </li>
-                    )}
-                  </ul>
-                </li>
-              ))}
-            </ul>
+        <section className="mt-6 animate-fade-in space-y-5">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StatTile
+              icon={Gift}
+              label="Total MLM Earned"
+              value={formatRs(incentiveSummary.total_earned || 0)}
+              sub={`${incentiveSummary.qualified_count || 0} qualified payouts`}
+              tone="bg-violet-bg text-violet-text"
+            />
+            <StatTile
+              icon={Clock}
+              label="Withheld / Missed"
+              value={String(incentiveSummary.withheld_count || 0)}
+              sub={`of ${incentiveSummary.total_distributions || 0} total events`}
+              tone="bg-amber-bg text-amber-text"
+            />
+            <StatTile
+              icon={Users}
+              label="Referral Network"
+              value={`${referralStats.direct_referrals_count || 0} direct`}
+              sub={`${referralStats.total_downlines_count || 0} downlines · ${referralStats.uplines_count || 0} uplines`}
+              tone="bg-green-bg text-green-text"
+            />
           </div>
-        </Card>
+
+          <Card
+            accent="bg-violet-text"
+            title="MLM Level Breakdown"
+            subtitle="20-level referral earnings from downline driver subscriptions"
+          >
+            {(!incentiveSummary.by_level || incentiveSummary.by_level.length === 0) ? (
+              <div className="mt-5 flex flex-col items-center justify-center gap-2 py-8 text-center">
+                <Gift size={24} className="text-ink-muted" />
+                <p className="text-sm text-ink-muted">No MLM incentives distributed to this driver yet</p>
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {incentiveSummary.by_level.map((lvl) => (
+                  <div
+                    key={lvl.depthLevel}
+                    className="flex items-center justify-between rounded-xl bg-input px-4 py-3 text-sm"
+                  >
+                    <div>
+                      <p className="font-bold text-ink">Level {lvl.depthLevel}</p>
+                      <p className="text-[11.5px] text-ink-muted">
+                        {lvl.qualifiedCount} qualified / {lvl.count} total
+                      </p>
+                    </div>
+                    <span className="font-bold text-green-text">{formatRs(lvl.totalAmount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card
+            accent="bg-brand"
+            title="MLM Incentive Distributions"
+            subtitle="Real payout ledger from referred captains' subscription fees"
+          >
+            {incentiveDistributions.length === 0 ? (
+              <div className="mt-5 flex flex-col items-center justify-center gap-2 py-8 text-center">
+                <Receipt size={24} className="text-ink-muted" />
+                <p className="text-sm text-ink-muted">No MLM distribution events recorded</p>
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {incentiveDistributions.map((dist) => {
+                  const isQualified = dist.qualificationStatus === "qualified";
+                  return (
+                    <li
+                      key={dist.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-3 text-sm transition hover:bg-hover"
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="rounded-lg bg-violet-bg px-2.5 py-1 text-xs font-bold text-violet-text">
+                          L{dist.depthLevel}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-ink">
+                            From {dist.sourceDriverName}
+                          </p>
+                          {dist.sourceDriverPhone && (
+                            <p className="text-[11.5px] text-ink-muted">{dist.sourceDriverPhone}</p>
+                          )}
+                        </div>
+                      </div>
+                      <span className="text-xs text-ink-muted">{formatDocumentDate(dist.date)}</span>
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                            isQualified
+                              ? "bg-green-bg text-green-text"
+                              : "bg-amber-bg text-amber-text"
+                          }`}
+                        >
+                          {dist.statusLabel}
+                        </span>
+                        <span className={`font-bold ${isQualified ? "text-green-text" : "text-ink-muted"}`}>
+                          {isQualified ? `+ ${formatRs(dist.amount)}` : formatRs(dist.amount)}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <Card
+            accent="bg-green-text"
+            title="Upline Referral Chain"
+            subtitle="Registered sponsors above this driver (up to 20 levels)"
+          >
+            {referralUplines.length === 0 ? (
+              <p className="mt-4 text-sm text-ink-muted">No upline referrers linked to this account.</p>
+            ) : (
+              <ul className="mt-4 space-y-2">
+                {referralUplines.map((upline) => (
+                  <li
+                    key={`${upline.ancestor_driver_id}-${upline.depth}`}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-input px-4 py-2.5 text-sm"
+                  >
+                    <span className="flex items-center gap-2.5 font-semibold text-ink">
+                      <span className="rounded-md bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand">
+                        Level {upline.depth}
+                      </span>
+                      {upline.full_name || "Unnamed Driver"}
+                    </span>
+                    <span className="text-xs text-ink-muted">{upline.phone_number || "—"}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
       )}
 
       {/* vehicle */}
@@ -1565,9 +1861,9 @@ export default function DriverDetail() {
           <div className="mt-5 flex flex-wrap items-center justify-around gap-6 rounded-xl border border-line px-4 py-6">
             <StatRing
               icon={Car}
-              value={driver.rides}
+              value={displayRidesCount}
               label="Rides"
-              progress={Math.min(driver.rides / 40, 1)}
+              progress={Math.min(displayRidesCount / 40, 1)}
               ring="stroke-blue-text"
               text="text-blue-text"
             />
@@ -1601,28 +1897,47 @@ export default function DriverDetail() {
             />
           </div>
 
-          {achievements.badgesEarned === 0 ? (
+          {earnedBadges.length === 0 ? (
             <div className="mt-6 flex flex-col items-center justify-center gap-2 py-8 text-center">
               <Trophy size={26} className="text-ink-muted" />
               <p className="text-sm text-ink-muted">
-                The driver hasn&apos;t earned any achievement badges yet.
+                {achievements.badgesTotal === 0
+                  ? "No achievement badges configured yet in Rewards → Achievement Badges."
+                  : "The driver hasn't earned any achievement badges yet."}
               </p>
             </div>
           ) : (
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-              {["Rising Star", "Ride Champion", "5 Star Service", "Loyal Driver"]
-                .slice(0, achievements.badgesEarned)
-                .map((badge) => (
-                  <li
-                    key={badge}
-                    className="flex items-center gap-3 rounded-xl bg-input px-4 py-3 text-sm font-semibold text-ink"
-                  >
-                    <span className="grid size-8 place-items-center rounded-lg bg-amber-bg text-amber-text">
-                      <Trophy size={15} />
-                    </span>
-                    {badge}
-                  </li>
-                ))}
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {earnedBadges.map((badge) => (
+                <li
+                  key={badge.id}
+                  className="flex items-start gap-3 rounded-xl bg-input px-4 py-3 text-sm"
+                >
+                  <span className="grid size-10 flex-none place-items-center overflow-hidden rounded-lg bg-amber-bg text-lg text-amber-text">
+                    {badge.image ? (
+                      <img src={badge.image} alt={badge.name} className="size-full object-cover" />
+                    ) : (
+                      <span>{badge.icon || "🏆"}</span>
+                    )}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="truncate font-bold text-ink">{badge.name}</p>
+                      <span className="rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-semibold uppercase text-ink-muted">
+                        {badge.badgeType}
+                      </span>
+                    </div>
+                    {badge.perks && (
+                      <p className="mt-0.5 text-xs text-ink-soft">{badge.perks}</p>
+                    )}
+                    {badge.earnedAt && (
+                      <p className="mt-1 text-[11px] text-ink-muted">
+                        Earned {formatDocumentDate(badge.earnedAt)}
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
             </ul>
           )}
         </Card>
@@ -1636,7 +1951,11 @@ export default function DriverDetail() {
           submitLabel="Top up"
           onClose={() => setModal(null)}
           onSubmit={(amount) => {
-            topUpDriverWallet(driver.id, amount);
+            topUpDriverWallet(driver.id, amount).then((result) => {
+              if (result?.ok) {
+                setRefreshTick((tick) => tick + 1);
+              }
+            });
             setActiveTab("wallet");
           }}
         />

@@ -1,13 +1,11 @@
 import { showToast } from "../store/toastStore.js";
-import { useMemo, useState } from "react";
-import { APP_SETTINGS_KEY, useRemoteSettings } from "../api/settings.js";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   BadgeCheck,
   Banknote,
-  BookOpen,
   Briefcase,
   Calendar,
   Car,
@@ -27,9 +25,22 @@ import {
   X,
 } from "lucide-react";
 import { useCustomersStore } from "../store/customerStore";
+import { api } from "../api/client.js";
 import EmptyPage from "./EmptyPage.jsx";
-import { bookingHistoryConfig as bookingHistory } from "../config/options.js";
 import { formatRs } from "../utils/format.js";
+
+function formatDateTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString("en-PK", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
 
 const tabs = [
   { id: "details", label: "Details", icon: User },
@@ -127,9 +138,23 @@ function AmountModal({ title, label, placeholder, submitLabel, onClose, onSubmit
 
 export default function CustomerDetail() {
   const { id } = useParams();
-  const { customers, topUpWallet, addLoyaltyPoints, convertPoints } = useCustomersStore();
-  const { values: pointRules } = useRemoteSettings(APP_SETTINGS_KEY, { minRedeemable: "", conversionRate: "" });
-  const customer = customers.find((item) => item.id === id);
+  const {
+    customers,
+    fetchCustomerDetail,
+    topUpWallet,
+    addLoyaltyPoints,
+    convertPoints,
+  } = useCustomersStore();
+  const listCustomer = customers.find((item) => item.id === id);
+
+  const [detailData, setDetailData] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(true);
+  const [detailError, setDetailError] = useState("");
+  const [bookingsData, setBookingsData] = useState({
+    loading: true,
+    summary: { total_rides: 0, completed_rides: 0, cancelled_rides: 0, total_spent: 0 },
+    rides_by_type: { cab: [], "city-to-city": [], parcel: [], freight: [], rental: [] },
+  });
 
   const [activeTab, setActiveTab] = useState("details");
   const [bookingTab, setBookingTab] = useState("cab");
@@ -137,68 +162,111 @@ export default function CustomerDetail() {
   const [convertValue, setConvertValue] = useState("");
   const [convertMessage, setConvertMessage] = useState(null);
 
-  const walletTx = customer?.walletTx ?? [];
-  const loyaltyTx = customer?.loyaltyTx ?? [];
+  useEffect(() => {
+    let alive = true;
+    setDetailLoading(true);
+    setDetailError("");
+    setDetailData(null);
 
-  const inflow = walletTx
-    .filter((tx) => tx.type === "credit")
-    .reduce((sum, tx) => sum + tx.amount, 0);
-  const outflow = walletTx
-    .filter((tx) => tx.type === "debit")
-    .reduce((sum, tx) => sum + tx.amount, 0);
+    fetchCustomerDetail(id)
+      .then((res) => {
+        if (!alive) return;
+        setDetailData(res || null);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        setDetailError(err.message || "Customer not found");
+      })
+      .finally(() => {
+        if (alive) setDetailLoading(false);
+      });
 
-  const earned = loyaltyTx
-    .filter((tx) => tx.type === "earn")
-    .reduce((sum, tx) => sum + tx.points, 0);
-  const redeemed = loyaltyTx
-    .filter((tx) => tx.type === "redeem")
-    .reduce((sum, tx) => sum + tx.points, 0);
-
-  const customerBookings = useMemo(() => {
-    if (!customer) return [];
-    /* Email/phone se match karo — same naam wale do customers ka data mix nahi hoga (BUG-35). */
-    const email = (customer.email || "").toLowerCase();
-    const phone = (customer.phone || "").replace(/\s+/g, "");
-
-    const name = (customer.name || "").toLowerCase().trim();
-
-    return bookingHistory[bookingTab].rows.filter((row) => {
-      const rowEmail = (row.customerEmail || "").toLowerCase();
-      const rowPhone = (row.customerPhone || "").replace(/\s+/g, "");
-      const rowName = (row.customer || "").toLowerCase().trim();
-      if (email && rowEmail && rowEmail === email) return true;
-      if (phone && rowPhone && rowPhone === phone) return true;
-      /* dummy data mein email/phone alag generate hote hain, is liye naam se bhi match */
-      return Boolean(name) && rowName === name;
+    setBookingsData({
+      loading: true,
+      summary: { total_rides: 0, completed_rides: 0, cancelled_rides: 0, total_spent: 0 },
+      rides_by_type: { cab: [], "city-to-city": [], parcel: [], freight: [], rental: [] },
     });
-  }, [customer, bookingTab]);
 
-  const customerTotalBookings = useMemo(() => {
-    if (!customer) return 0;
-    const email = (customer.email || "").toLowerCase();
-    const phone = (customer.phone || "").replace(/\s+/g, "");
-    const name = (customer.name || "").toLowerCase().trim();
+    api
+      .get(`/admin/bookings/customer/${id}`)
+      .then((res) => {
+        if (!alive) return;
+        setBookingsData({
+          loading: false,
+          summary: res?.summary || { total_rides: 0, completed_rides: 0, cancelled_rides: 0, total_spent: 0 },
+          rides_by_type: res?.rides_by_type || {
+            cab: [],
+            "city-to-city": [],
+            parcel: [],
+            freight: [],
+            rental: [],
+          },
+        });
+      })
+      .catch(() => {
+        if (!alive) return;
+        setBookingsData((prev) => ({ ...prev, loading: false }));
+      });
 
-    return Object.values(bookingHistory).reduce(
-      (sum, config) =>
-        sum +
-        config.rows.filter((row) => {
-          const rowEmail = (row.customerEmail || "").toLowerCase();
-          const rowPhone = (row.customerPhone || "").replace(/\s+/g, "");
-          const rowName = (row.customer || "").toLowerCase().trim();
-          if (email && rowEmail && rowEmail === email) return true;
-          if (phone && rowPhone && rowPhone === phone) return true;
-          return Boolean(name) && rowName === name;
-        }).length,
-      0
+    return () => {
+      alive = false;
+    };
+  }, [id, fetchCustomerDetail]);
+
+  const customer = detailData?.customer || listCustomer;
+
+  const walletSummary = detailData?.wallet_summary || customer?.walletSummary || {};
+  const walletTx = detailData?.wallet_transactions ?? customer?.walletTx ?? [];
+  const inflow =
+    walletSummary.inflow ??
+    walletTx.filter((tx) => tx.type === "credit").reduce((sum, tx) => sum + tx.amount, 0);
+  const outflow =
+    walletSummary.outflow ??
+    walletTx.filter((tx) => tx.type === "debit").reduce((sum, tx) => sum + tx.amount, 0);
+  const creditCount =
+    walletSummary.credit_count ?? walletTx.filter((tx) => tx.type === "credit").length;
+  const debitCount =
+    walletSummary.debit_count ?? walletTx.filter((tx) => tx.type === "debit").length;
+  const walletTxCount = walletSummary.total_transactions ?? walletTx.length;
+
+  const loyaltySummary = detailData?.loyalty_summary || customer?.loyaltySummary || {};
+  const loyaltyTx = detailData?.loyalty_transactions ?? customer?.loyaltyTx ?? [];
+  const loyaltyRules = detailData?.loyalty_rules || customer?.loyaltyRules || {};
+  const earned =
+    loyaltySummary.earned ??
+    loyaltyTx.filter((tx) => tx.type === "earn").reduce((sum, tx) => sum + tx.points, 0);
+  const redeemed =
+    loyaltySummary.redeemed ??
+    loyaltyTx.filter((tx) => tx.type === "redeem").reduce((sum, tx) => sum + tx.points, 0);
+  const earnedCount =
+    loyaltySummary.earned_count ?? loyaltyTx.filter((tx) => tx.type === "earn").length;
+  const redeemedCount =
+    loyaltySummary.redeemed_count ?? loyaltyTx.filter((tx) => tx.type === "redeem").length;
+  const loyaltyTxCount = loyaltySummary.total_transactions ?? loyaltyTx.length;
+
+  const customerBookings = bookingsData.rides_by_type?.[bookingTab] || [];
+  const customerTotalBookings = bookingsData.summary?.total_rides ?? customer?.rides ?? 0;
+
+  if (!customer && detailLoading) {
+    return (
+      <div className="p-4 sm:p-6 lg:p-8">
+        <div className="animate-pulse rounded-2xl bg-surface p-8 text-sm text-ink-muted shadow-sm ring-1 ring-line/70">
+          Loading customer details...
+        </div>
+      </div>
     );
-  }, [customer]);
+  }
 
-  if (!customer) return <EmptyPage title="Customer not found" section="404" />;
+  if (!customer) {
+    return <EmptyPage title={detailError || "Customer not found"} section="404" />;
+  }
 
   const handleConvert = async (event) => {
     event.preventDefault();
     const result = await convertPoints(customer.id, convertValue);
+    if (result.ok && result.data) {
+      setDetailData(result.data);
+    }
     setConvertMessage({ ok: result.ok, text: result.message });
     if (result.ok) setConvertValue("");
   };
@@ -365,17 +433,23 @@ export default function CustomerDetail() {
           </div>
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <InfoBox icon={Mail} label="Email" value={customer.email} />
-            <InfoBox icon={Phone} label="Phone" value={customer.phone} />
-            <InfoBox icon={Users} label="Gender" value={customer.gender} />
-            <InfoBox icon={Briefcase} label="Login Type" value={customer.loginType} />
+            <InfoBox icon={Mail} label="Email" value={customer.email || "—"} />
+            <InfoBox icon={Phone} label="Phone" value={customer.phone || "—"} />
+            <InfoBox icon={Users} label="Gender" value={customer.gender || "—"} />
+            <InfoBox icon={Briefcase} label="Login Type" value={customer.loginType || "OTP"} />
             <InfoBox
               icon={ShieldCheck}
               label="Status"
               value={customer.active ? "Active" : "Inactive"}
               valueClass={customer.active ? "text-green-text" : "text-ink-muted"}
             />
-            <InfoBox icon={Calendar} label="Member Since" value={customer.memberSince} />
+            <InfoBox icon={Calendar} label="Member Since" value={formatDateTime(customer.memberSince)} />
+            <InfoBox icon={BadgeCheck} label="Referral Code" value={customer.referral_code || "—"} />
+            <InfoBox
+              icon={Star}
+              label="Rating"
+              value={customer.rating ? Number(customer.rating).toFixed(2) : "—"}
+            />
           </div>
         </section>
       )}
@@ -426,20 +500,20 @@ export default function CustomerDetail() {
               {
                 label: "Inflow",
                 value: formatRs(inflow),
-                sub: `${walletTx.filter((tx) => tx.type === "credit").length} credits`,
+                sub: `${creditCount} credits`,
                 icon: ArrowDownLeft,
                 tone: "bg-green-bg text-green-text",
               },
               {
                 label: "Outflow",
                 value: formatRs(outflow),
-                sub: `${walletTx.filter((tx) => tx.type === "debit").length} debits`,
+                sub: `${debitCount} debits`,
                 icon: ArrowUpRight,
                 tone: "bg-red-bg text-red-text",
               },
               {
                 label: "Transactions",
-                value: String(walletTx.length),
+                value: String(walletTxCount),
                 sub: "Lifetime",
                 icon: Receipt,
                 tone: "bg-blue-bg text-blue-text",
@@ -496,7 +570,7 @@ export default function CustomerDetail() {
                         </span>
                         {tx.note}
                       </span>
-                      <span className="text-ink-muted">{tx.date}</span>
+                      <span className="text-ink-muted">{formatDateTime(tx.date)}</span>
                       <span
                         className={`font-bold ${isCredit ? "text-green-text" : "text-red-text"}`}
                       >
@@ -536,9 +610,9 @@ export default function CustomerDetail() {
 
           <div className="grid gap-3 sm:grid-cols-3">
             {[
-              { label: "Earned", value: `${earned} pts`, sub: `${loyaltyTx.filter((tx) => tx.type === "earn").length} awards`, icon: Plus, tone: "bg-green-bg text-green-text" },
-              { label: "Redeemed", value: `${redeemed} pts`, sub: `${loyaltyTx.filter((tx) => tx.type === "redeem").length} redemptions`, icon: Gift, tone: "bg-amber-bg text-amber-text" },
-              { label: "Transactions", value: String(loyaltyTx.length), sub: "Lifetime", icon: Sparkles, tone: "bg-violet-bg text-violet-text" },
+              { label: "Earned", value: `${earned} pts`, sub: `${earnedCount} awards`, icon: Plus, tone: "bg-green-bg text-green-text" },
+              { label: "Redeemed", value: `${redeemed} pts`, sub: `${redeemedCount} redemptions`, icon: Gift, tone: "bg-amber-bg text-amber-text" },
+              { label: "Transactions", value: String(loyaltyTxCount), sub: "Lifetime", icon: Sparkles, tone: "bg-violet-bg text-violet-text" },
             ].map((card) => (
               <div
                 key={card.label}
@@ -573,14 +647,14 @@ export default function CustomerDetail() {
             </div>
 
             <p className="mt-4 rounded-xl bg-input px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
-              Minimum <strong className="text-ink">{pointRules.minRedeemable || "—"} points</strong> can be converted.{" "}
-              <strong className="text-ink">1 point = Rs {pointRules.conversionRate || "—"}</strong>. Points below the minimum stay in the balance.
+              Minimum <strong className="text-ink">{loyaltyRules.minRedeemable || "—"} points</strong> can be converted.{" "}
+              <strong className="text-ink">{loyaltyRules.conversionRate || "—"} points = Rs 1</strong>. Points below the minimum stay in the balance.
             </p>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <input
                 type="number"
-                min={pointRules.minRedeemable || 0}
+                min={loyaltyRules.minRedeemable || 1}
                 value={convertValue}
                 onChange={(event) => {
                   setConvertValue(event.target.value);
@@ -659,7 +733,7 @@ export default function CustomerDetail() {
                       </span>
                       {tx.note}
                     </span>
-                    <span className="text-ink-muted">{tx.date}</span>
+                    <span className="text-ink-muted">{formatDateTime(tx.date)}</span>
                     <span
                       className={`font-bold ${
                         tx.type === "earn" ? "text-green-text" : "text-amber-text"
@@ -709,17 +783,19 @@ export default function CustomerDetail() {
             })}
           </div>
 
-          {customerBookings.length === 0 ? (
+          {bookingsData.loading ? (
+            <div className="mt-8 py-10 text-center text-sm text-ink-muted">Loading bookings...</div>
+          ) : customerBookings.length === 0 ? (
             <div className="mt-8 flex flex-col items-center justify-center gap-2 py-10 text-center">
               <Car size={26} className="text-ink-muted" />
               <p className="text-sm text-ink-muted">No {bookingTab === "city-to-city" ? "city to city" : bookingTab} bookings yet</p>
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full min-w-[560px] border-separate border-spacing-0 text-sm">
+              <table className="w-full min-w-[700px] border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr>
-                    {["Booking Id", "Booking Date", "Status", "Total"].map((label) => (
+                    {["Booking Id", "Booking Date", "Driver", "Route", "Status", "Total"].map((label) => (
                       <th
                         key={label}
                         className="whitespace-nowrap bg-table-head px-4 py-3 text-left font-semibold text-ink first:rounded-l-[10px] last:rounded-r-[10px]"
@@ -741,13 +817,19 @@ export default function CustomerDetail() {
                         </Link>
                       </td>
                       <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink-soft">
-                        {row.date}
+                        {formatDateTime(row.date)}
+                      </td>
+                      <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
+                        {row.driver || "—"}
+                      </td>
+                      <td className="max-w-[260px] truncate border-b border-line-soft px-4 py-3 text-ink-soft" title={`${row.pickup} → ${row.dropoff}`}>
+                        {row.pickup} → {row.dropoff}
                       </td>
                       <td className="border-b border-line-soft px-4 py-3 text-ink">
                         {row.rideStatus}
                       </td>
                       <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 font-semibold text-ink">
-                        {row.total}
+                        {formatRs(row.total)}
                       </td>
                     </tr>
                   ))}
@@ -768,6 +850,10 @@ export default function CustomerDetail() {
           onSubmit={async (amount) => {
             const result = await topUpWallet(customer.id, amount);
             if (!result.ok) showToast(result.message, "error");
+            else {
+              if (result.data) setDetailData(result.data);
+              showToast(result.message || "Wallet topped up", "success");
+            }
             setActiveTab("wallet");
           }}
         />
@@ -783,6 +869,10 @@ export default function CustomerDetail() {
           onSubmit={async (points) => {
             const result = await addLoyaltyPoints(customer.id, points);
             if (!result.ok) showToast(result.message, "error");
+            else {
+              if (result.data) setDetailData(result.data);
+              showToast(result.message || "Loyalty points added", "success");
+            }
             setActiveTab("loyalty");
           }}
         />
