@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Package, Pencil, Plus, Settings2, Trash2, X } from "lucide-react";
+import { Package, Pencil, Plus, Trash2, X } from "lucide-react";
 import { api } from "../api/client.js";
 import Dropdown from "../components/Dropdown.jsx";
 import PageHero from "../components/PageHero.jsx";
@@ -248,31 +247,41 @@ function PackageModal({ mode, pkg, vehicleTypes, saving, onClose, onSave }) {
   );
 }
 
-export default function RentalPackage() {
+export function RentalPackagesSection({ externalVehicleTypes = null }) {
   const [packages, setPackages] = useState([]);
-  const [vehicleTypes, setVehicleTypes] = useState([]);
+  const [vehicleTypes, setVehicleTypes] = useState(
+    () => (Array.isArray(externalVehicleTypes) ? externalVehicleTypes : [])
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  const hasExternalVehicles = Array.isArray(externalVehicleTypes);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
-    const [pkgRes, vtRes] = await Promise.allSettled([
-      api.get("/admin/rental-packages"),
-      api.get("/admin/vehicles/types"),
-    ]);
+    const requests = [api.get("/admin/rental-packages")];
+    if (!hasExternalVehicles) requests.push(api.get("/admin/vehicles/types"));
+
+    const [pkgRes, vtRes] = await Promise.allSettled(requests);
     if (pkgRes.status === "fulfilled") {
       setPackages(Array.isArray(pkgRes.value) ? pkgRes.value : []);
     } else {
       setError(pkgRes.reason?.message || "Failed to load rental packages.");
     }
-    if (vtRes.status === "fulfilled") {
+    if (!hasExternalVehicles && vtRes?.status === "fulfilled") {
       setVehicleTypes(Array.isArray(vtRes.value) ? vtRes.value : []);
     }
     setLoading(false);
-  }, []);
+  }, [hasExternalVehicles]);
+
+  useEffect(() => {
+    if (hasExternalVehicles) {
+      setVehicleTypes(externalVehicleTypes);
+    }
+  }, [hasExternalVehicles, externalVehicleTypes]);
 
   useEffect(() => {
     loadData();
@@ -318,26 +327,22 @@ export default function RentalPackage() {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-6 lg:p-7">
-      <PageHero title="Rental Package" icon={Package} />
-
+    <>
       <section className="animate-rise rounded-[20px] bg-surface p-4 shadow-[0_10px_26px_-22px_rgba(20,22,28,0.5)] ring-1 ring-line/70 transition-colors duration-300 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-ink">Rental Packages</h3>
+            <p className="text-xs text-ink-muted">
+              Create and manage hourly/distance rental packages offered to passengers
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => setModal({ mode: "add" })}
-            className="flex items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-md shadow-brand/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
+            className="flex items-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-brand/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-brand-dark active:scale-95"
           >
-            <Plus size={16} /> Add Rental Package
+            <Plus size={15} /> Add Rental Package
           </button>
-
-          <Link
-            to="/services/rental"
-            className="inline-flex items-center gap-2 rounded-xl bg-input px-4 py-2.5 text-xs font-semibold text-ink transition hover:bg-hover"
-          >
-            <Settings2 size={15} />
-            Rental Settings
-          </Link>
         </div>
 
         {error && (
@@ -461,6 +466,15 @@ export default function RentalPackage() {
           onSave={savePackage}
         />
       )}
+    </>
+  );
+}
+
+export default function RentalPackage() {
+  return (
+    <div className="flex flex-col gap-4 p-4 sm:p-6 lg:p-7">
+      <PageHero title="Rental Package" icon={Package} />
+      <RentalPackagesSection />
     </div>
   );
 }

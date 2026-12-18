@@ -273,7 +273,7 @@ export default function ParcelSettings() {
     <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-7">
       <PageHero
         title="Parcel / Courier"
-        crumb="Service Management / Parcel"
+        crumb="Service Offerings / Parcel"
         icon={Package}
       />
 

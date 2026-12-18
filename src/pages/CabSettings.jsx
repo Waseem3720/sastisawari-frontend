@@ -265,7 +265,7 @@ export default function CabSettings() {
     <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-7">
       <PageHero
         title="Cab (City Ride)"
-        crumb="Service Management / Cab"
+        crumb="Service Offerings / Cab"
         icon={Car}
       />
 

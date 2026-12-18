@@ -20,7 +20,6 @@ const AchievementBadges = lazy(() => import("./pages/AchievementBadges.jsx"));
 const SupportTicket = lazy(() => import("./pages/SupportTicket.jsx"));
 const SupportDashboard = lazy(() => import("./pages/SupportDashboard.jsx"));
 const SosAlerts = lazy(() => import("./pages/SosAlerts.jsx"));
-const RentalPackage = lazy(() => import("./pages/RentalPackage.jsx"));
 import Login from "./pages/Login.jsx";
 const AdminProfile = lazy(() => import("./pages/AdminProfile.jsx"));
 const DispatchMonitor = lazy(() => import("./pages/DispatchMonitor.jsx"));
@@ -271,7 +270,7 @@ export default function App() {
 
           <Route path="/sos/alerts" element={<SosAlerts />} />
 
-          <Route path="/rental/package" element={<RentalPackage />} />
+          <Route path="/rental/package" element={<Navigate to="/services/rental?tab=packages" replace />} />
 
           {placeholderPages.map((page) => (
             <Route

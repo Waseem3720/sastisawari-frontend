@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Car,
   CheckCircle2,
@@ -16,6 +16,7 @@ import {
   SettingsCard,
   Switch,
 } from "../components/SettingsUI.jsx";
+import { RentalPackagesSection } from "./RentalPackage.jsx";
 import { showToast } from "../store/toastStore.js";
 import {
   DEFAULT_RENTAL_SETTINGS,
@@ -26,10 +27,31 @@ const TABS = [
   { id: "rules", label: "Service & Driver Rules", icon: ShieldCheck },
   { id: "overtime", label: "Overtime, Bidding & Cancel", icon: Clock },
   { id: "vehicles", label: "Allowed Vehicles", icon: Car },
+  { id: "packages", label: "Rental Packages", icon: Package },
 ];
 
 export default function RentalSettings() {
-  const [activeTab, setActiveTab] = useState("rules");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab");
+  const [activeTab, setActiveTab] = useState(
+    TABS.some((t) => t.id === initialTab) ? initialTab : "rules"
+  );
+
+  useEffect(() => {
+    const paramTab = searchParams.get("tab");
+    if (paramTab && TABS.some((t) => t.id === paramTab)) {
+      setActiveTab(paramTab);
+    }
+  }, [searchParams]);
+
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    if (tabId === "packages") {
+      setSearchParams({ tab: "packages" }, { replace: true });
+    } else if (searchParams.has("tab")) {
+      setSearchParams({}, { replace: true });
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [vehicleTypes, setVehicleTypes] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_RENTAL_SETTINGS);
@@ -121,7 +143,7 @@ export default function RentalSettings() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => handleSelectTab(tab.id)}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
                   active
                     ? "bg-brand text-white shadow-sm shadow-brand/25"
@@ -137,29 +159,24 @@ export default function RentalSettings() {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to="/rental/package"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-input px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-hover"
-          >
-            <Package size={14} />
-            Rental Packages
-          </Link>
-          <Link
             to="/booking-history/rental"
             className="inline-flex items-center gap-1.5 rounded-xl bg-input px-3.5 py-2 text-xs font-semibold text-ink transition hover:bg-hover"
           >
             Rental History
           </Link>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSave}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition active:scale-95 ${
-              dirty ? "bg-brand hover:bg-brand-dark shadow-sm shadow-brand/25" : "bg-brand/80 hover:bg-brand"
-            }`}
-          >
-            <CheckCircle2 size={14} />
-            {saving ? "Saving..." : dirty ? "Save Settings *" : "Save Settings"}
-          </button>
+          {activeTab !== "packages" && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSave}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition active:scale-95 ${
+                dirty ? "bg-brand hover:bg-brand-dark shadow-sm shadow-brand/25" : "bg-brand/80 hover:bg-brand"
+              }`}
+            >
+              <CheckCircle2 size={14} />
+              {saving ? "Saving..." : dirty ? "Save Settings *" : "Save Settings"}
+            </button>
+          )}
         </div>
       </div>
 
@@ -366,6 +383,10 @@ export default function RentalSettings() {
                 )}
               </div>
             </SettingsCard>
+          )}
+
+          {activeTab === "packages" && (
+            <RentalPackagesSection externalVehicleTypes={vehicleTypes} />
           )}
         </>
       )}

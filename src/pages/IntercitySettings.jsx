@@ -367,7 +367,7 @@ export default function IntercitySettings() {
     <div className="flex flex-col gap-5 p-4 sm:p-6 lg:p-7">
       <PageHero
         title="Intercity (City to City)"
-        crumb="Service Management / Intercity"
+        crumb="Service Offerings / Intercity"
         icon={Navigation}
       />
 

@@ -10,7 +10,7 @@ const urdu = {
   "Support Management": "سپورٹ مینجمنٹ",
   "Role Management": "رول مینجمنٹ",
   "SOS Management": "ایس او ایس مینجمنٹ",
-  "Rental Service": "رینٹل سروس",
+  "Service Offerings": "سروس پیشکشیں",
   "Zone Management": "زون مینجمنٹ",
   "Onboarding Management": "آن بورڈنگ مینجمنٹ",
   "Notification Management": "نوٹیفکیشن مینجمنٹ",
