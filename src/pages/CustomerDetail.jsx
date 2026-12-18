@@ -457,7 +457,7 @@ export default function CustomerDetail() {
       {/* wallet */}
       {activeTab === "wallet" && (
         <section className="mt-6 animate-fade-in space-y-5">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-text via-violet-text to-accent-lilac p-6 text-white shadow-lg shadow-indigo-500/20">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink via-brand-dark to-brand p-6 text-white shadow-lg shadow-brand/20">
             <span className="pointer-events-none absolute -bottom-16 -right-10 size-56 rounded-full bg-white/10" />
 
             <div className="relative flex items-start justify-between">
@@ -588,7 +588,7 @@ export default function CustomerDetail() {
       {/* loyalty */}
       {activeTab === "loyalty" && (
         <section className="mt-6 animate-fade-in space-y-5">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-text via-accent-purple to-accent-pink p-6 text-white shadow-lg shadow-fuchsia-500/20">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink via-brand-dark to-brand p-6 text-white shadow-lg shadow-brand/20">
             <span className="pointer-events-none absolute -bottom-20 -right-8 size-60 rounded-full bg-white/10" />
             <Star size={16} className="absolute right-8 top-8 text-white/70" fill="currentColor" />
             <Star size={22} className="absolute right-16 top-12 text-white/60" fill="currentColor" />
@@ -753,31 +753,36 @@ export default function CustomerDetail() {
       {activeTab === "bookings" && (
         <section className="mt-6 animate-fade-in rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line/70 transition-colors duration-300 sm:p-6">
           <div className="flex items-start gap-3">
-            <span className="mt-1.5 size-2.5 flex-none rounded-full bg-blue-text" />
+            <span className="mt-1.5 size-2.5 flex-none rounded-full bg-brand" />
             <div>
               <h3 className="text-lg font-bold text-ink">Bookings</h3>
               <p className="mt-0.5 text-sm text-ink-muted">All ride history across services</p>
             </div>
           </div>
 
-          <div className="mt-5 flex gap-6 overflow-x-auto border-b border-line">
+          <div className="mt-5 flex flex-wrap gap-2 rounded-xl bg-input p-1.5">
             {bookingTabs.map((tab) => {
               const active = tab.id === bookingTab;
+              const count = bookingsData.rides_by_type?.[tab.id]?.length ?? 0;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setBookingTab(tab.id)}
-                  className={`relative pb-3 text-[15px] whitespace-nowrap transition-colors duration-200 ${
-                    active ? "font-semibold text-brand" : "font-medium text-ink-soft hover:text-ink"
+                  className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                    active
+                      ? "bg-surface text-brand shadow-sm"
+                      : "text-ink-soft hover:bg-hover hover:text-ink"
                   }`}
                 >
                   {tab.label}
                   <span
-                    className={`absolute inset-x-0 -bottom-px h-0.5 rounded bg-brand transition-transform duration-300 ${
-                      active ? "scale-x-100" : "scale-x-0"
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold ${
+                      active ? "bg-brand-soft text-brand" : "bg-surface text-ink-muted"
                     }`}
-                  />
+                  >
+                    {count}
+                  </span>
                 </button>
               );
             })}

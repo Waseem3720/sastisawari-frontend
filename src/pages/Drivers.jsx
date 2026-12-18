@@ -139,6 +139,7 @@ export default function Drivers() {
                 {[
                   "Profile Image",
                   "Full Name",
+                  "Phone",
                   "Email",
                   "Gender",
                   "CreatedAt",
@@ -178,14 +179,14 @@ export default function Drivers() {
                       </span>
                     )}
                   </td>
-                  <td className="border-b border-line-soft px-4 py-3">
-                    <p className="whitespace-nowrap font-semibold text-ink">{driver.name}</p>
-                    <p className="mt-0.5 whitespace-nowrap text-[13px] text-ink-muted">
-                      {driver.phone}
-                    </p>
+                  <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 font-semibold text-ink">
+                    {driver.name || "—"}
                   </td>
                   <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
-                    {driver.email}
+                    {driver.phone || "—"}
+                  </td>
+                  <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
+                    {driver.email || "—"}
                   </td>
                   <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
                     {driver.gender}
@@ -248,7 +249,7 @@ export default function Drivers() {
 
               {visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-ink-muted">
+                  <td colSpan={10} className="px-4 py-12 text-center text-ink-muted">
                     No drivers found.
                   </td>
                 </tr>

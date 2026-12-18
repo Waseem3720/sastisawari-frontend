@@ -147,12 +147,13 @@ export default function Customers() {
         </div>
 
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-sm">
+          <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 {[
                   "Profile Image",
                   "Full Name",
+                  "Phone",
                   "Email",
                   "Gender",
                   "Created At",
@@ -192,14 +193,14 @@ export default function Customers() {
                       </span>
                     )}
                   </td>
-                  <td className="border-b border-line-soft px-4 py-3">
-                    <p className="whitespace-nowrap font-semibold text-ink">{customer.name}</p>
-                    <p className="mt-0.5 whitespace-nowrap text-[13px] text-ink-muted">
-                      {customer.phone}
-                    </p>
+                  <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 font-semibold text-ink">
+                    {customer.name || "—"}
                   </td>
                   <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
-                    {customer.email}
+                    {customer.phone || "—"}
+                  </td>
+                  <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
+                    {customer.email || "—"}
                   </td>
                   <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
                     {customer.gender}
@@ -264,7 +265,7 @@ export default function Customers() {
 
               {visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-ink-muted">
+                  <td colSpan={10} className="px-4 py-12 text-center text-ink-muted">
                     No customers found.
                   </td>
                 </tr>
