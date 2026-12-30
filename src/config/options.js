@@ -12,8 +12,8 @@ export const rideStatusOptions = [
   "Rejected",
   "Cancelled",
   "Accepted",
-  "OnGoing",
-  "OnHold",
+  "Ongoing",
+  "On Hold",
 ];
 
 export const dateFilterOptions = ["All", "Last Month", "Last 6 Months", "Last Year", "Custom"];
@@ -112,9 +112,6 @@ export const freightColumns = [
   { key: "freightStatus", label: "Freight Status", type: "chip" },
   { key: "payerLabel", label: "Payer", type: "chip" },
   { key: "driver", label: "Driver" },
-  { key: "pickup", label: "Pickup Location" },
-  { key: "drop", label: "Destination" },
-  { key: "cargo", label: "Cargo / Goods" },
   { key: "date", label: "Booking Date", type: "date" },
   { key: "rideStatus", label: "Ride Status", type: "status" },
   { key: "paymentStatus", label: "Payment Status", type: "payment" },
@@ -125,22 +122,25 @@ export const bookingDetailConfig = {
   cab: {
     label: "Cab Detail",
     infoTitle: "Ride Information",
-    paymentType: "Cash",
     infoRows: [
       { key: "vehicle", label: "Vehicle Type", field: "vehicle" },
       { key: "capacity", label: "Capacity", field: "capacity" },
-      { key: "paytype", label: "Payment Type", value: "Cash" },
+      { key: "paytype", label: "Payment Method", field: "paymentMethod" },
       { key: "paystatus", label: "Payment Status", status: true },
+      { key: "scheduledPickup", label: "Scheduled Pickup", field: "scheduledPickup" },
+      { key: "zone", label: "Operational Zone", field: "zoneName" },
+      { key: "pricingSource", label: "Pricing Source", field: "pricingSource" },
+      { key: "surgeInfo", label: "Surge Multiplier", field: "surgeInfo" },
+      { key: "recommendedFare", label: "Recommended Fare", field: "recommendedFare" },
     ],
   },
   "city-to-city": {
     label: "City to City Detail",
     infoTitle: "Ride Information",
-    paymentType: "Cash",
     infoRows: [
       { key: "vehicle", label: "Vehicle Type", field: "vehicle" },
       { key: "capacity", label: "Capacity", field: "capacity" },
-      { key: "paytype", label: "Payment Type", value: "Cash" },
+      { key: "paytype", label: "Payment Type", field: "paymentMethod" },
       { key: "paystatus", label: "Payment Status", status: true },
       { key: "ridetype", label: "Ride Type", field: "rideType" },
       { key: "routeCities", label: "Corridor / Cities", field: "routeCities" },
@@ -197,7 +197,6 @@ export const bookingDetailConfig = {
     label: "Rental Ride Details",
     infoTitle: "Rental Package & Schedule",
     showDrop: false,
-    pickedUp: true,
     heroTile: { label: "Booked Hours", field: "includedHours", icon: "clock" },
     infoRows: [
       { key: "vehicle", label: "Vehicle Type", field: "vehicle" },

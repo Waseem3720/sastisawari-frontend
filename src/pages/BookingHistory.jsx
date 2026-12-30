@@ -7,16 +7,9 @@ import {
   Car,
   CarFront,
   CarTaxiFront,
-  CreditCard,
   Download,
   Eye,
-  Package,
-  Settings2,
-  Tag,
   Trash2,
-  User,
-  Users,
-  Wallet,
 } from "lucide-react";
 import Badge from "../components/Badge.jsx";
 import Dropdown from "../components/Dropdown.jsx";
@@ -26,15 +19,35 @@ import { confirmAction } from "../store/confirmStore.js";
 import { showToast } from "../store/toastStore.js";
 import EmptyPage from "./EmptyPage.jsx";
 import { bookingVehicleOptionsByType, bookingHistoryConfig as bookingHistory, cityToCityRideTypes, dateFilterOptions, freightLoaders, defaultPerPage, perPageOptions, rideStatusOptions } from "../config/options.js";
+import { formatBookingDate } from "../utils/format.js";
 
 const ALL_DRIVER = "All Driver";
 
 const ALL = "All";
 
-const parcelWeightTierOptions = ["small_5kg", "medium_15kg", "large_20kg", "heavy_30kg"];
-const parcelPayerOptions = ["Sender Pays", "Receiver Pays (COD)"];
+const parcelWeightTierOptions = ["Small 5kg", "Medium 15kg", "Large 20kg", "Heavy 30kg"];
+const parcelPayerOptions = ["Sender", "Receiver (COD)"];
 const rentalDriverModeOptions = ["With Driver", "Self-Drive"];
 const freightPayerOptions = ["Sender Pays", "Receiver Pays (COD)"];
+
+const formatDisplayDate = (value) => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? String(value) : formatBookingDate(parsed);
+};
+
+const formatDisplayTotal = (value) => {
+  if (value === null || value === undefined || value === "") return "—";
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? `Rs ${numeric.toLocaleString()}` : String(value);
+};
+
+const normalizeOptionKey = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/_/g, " ")
+    .replace(/\s+/g, " ");
 
 /** Vehicle options static config se (API aane tak). */
 const vehicleOptionsFor = (key) => bookingVehicleOptionsByType[key] ?? [];
@@ -61,29 +74,6 @@ const extraFilterConfig = {
     { key: "vehicle", label: "Vehicle Type", options: () => vehicleOptionsFor("rental") },
     { key: "driverMode", label: "Driver Option", options: () => rentalDriverModeOptions },
   ],
-};
-
-const columnIcons = {
-  orderId: Tag,
-  customer: User,
-  receiverName: User,
-  vehicle: Car,
-  vehicleCharge: Wallet,
-  capacity: Users,
-  weightTier: Package,
-  weightKg: Package,
-  freightStatus: CarTaxiFront,
-  deliveryStatus: CarTaxiFront,
-  payerLabel: CreditCard,
-  loaders: Users,
-  rideType: Users,
-  driver: CarFront,
-  driverMode: Users,
-  package: Package,
-  date: CalendarDays,
-  rideStatus: CarTaxiFront,
-  paymentStatus: CreditCard,
-  total: Wallet,
 };
 
 const inDateRange = (time, filter, from, to) => {
@@ -133,7 +123,11 @@ function Cell({ column, row }) {
     );
   }
 
-  if (column.type === "id" || column.type === "total") {
+  if (column.type === "total") {
+    return <span className="whitespace-nowrap font-semibold text-ink">{formatDisplayTotal(value)}</span>;
+  }
+
+  if (column.type === "id") {
     return <span className="whitespace-nowrap font-semibold text-ink">{value}</span>;
   }
 
@@ -146,10 +140,18 @@ function Cell({ column, row }) {
   }
 
   if (column.type === "date") {
-    return <span className="whitespace-nowrap text-ink-soft">{value}</span>;
+    return <span className="whitespace-nowrap text-ink-soft">{formatDisplayDate(value)}</span>;
   }
 
-  return <span className="whitespace-nowrap text-ink">{value}</span>;
+  if (["pickup", "drop", "cargo"].includes(column.key)) {
+    return (
+      <span className="block min-w-[120px] whitespace-normal break-words text-ink">
+        {value || "—"}
+      </span>
+    );
+  }
+
+  return <span className="whitespace-normal break-words text-ink">{value ?? "—"}</span>;
 }
 
 export default function BookingHistory() {
@@ -157,7 +159,6 @@ export default function BookingHistory() {
   const navigate = useNavigate();
   const config = bookingHistory[type];
 
-  const storageKey = `sasti-sawari-booking-rows-${type}`;
   const [rows, setRows] = useRemoteList(`/admin/bookings/${type}`);
   const [vehicleTypes] = useRemoteList("/admin/vehicles/types");
   const { drivers: driverRecords } = useDriversStore();
@@ -175,13 +176,23 @@ export default function BookingHistory() {
         .filter(Boolean),
     [vehicleTypes]
   );
+  const rowVehicleOptions = useMemo(
+    () =>
+      [...new Set((Array.isArray(rows) ? rows : []).map((row) => row?.vehicle).filter((v) => v && v !== "—"))],
+    [rows]
+  );
   const extraFilterMeta = useMemo(() => {
     const base = extraFilterConfig[type] ?? [];
-    if ((type !== "parcel" && type !== "rental") || dynamicVehicleTitles.length === 0) return base;
+    const mergedVehicleOptions =
+      type === "freight"
+        ? [...new Set([...(rowVehicleOptions.length ? rowVehicleOptions : vehicleOptionsFor("freight"))])]
+        : [...new Set([...(dynamicVehicleTitles.length ? dynamicVehicleTitles : vehicleOptionsFor(type)), ...rowVehicleOptions])];
     return base.map((item) =>
-      item.key === "vehicle" ? { ...item, options: () => dynamicVehicleTitles } : item
+      item.key === "vehicle" && mergedVehicleOptions.length > 0
+        ? { ...item, options: () => mergedVehicleOptions }
+        : item
     );
-  }, [type, dynamicVehicleTitles]);
+  }, [type, dynamicVehicleTitles, rowVehicleOptions]);
   const [extraFilters, setExtraFilters] = useState({});
   const [perPage, setPerPage] = useState(defaultPerPage);
   const [page, setPage] = useState(1);
@@ -209,11 +220,12 @@ export default function BookingHistory() {
     () =>
       rowsWithVehicle.filter((row) => {
         const driverMatch = driver === ALL_DRIVER || row.driver === driver;
-        const statusMatch = status === "All" || row.rideStatus === status;
-        const dateMatch = inDateRange(row.dateTime, dateFilter, customFrom, customTo);
+        const statusMatch =
+          status === "All" || normalizeOptionKey(row.rideStatus) === normalizeOptionKey(status);
+        const dateMatch = inDateRange(row.date || row.created_at || row.dateTime, dateFilter, customFrom, customTo);
         const extraMatch = extraFilterMeta.every(({ key }) => {
           const value = extraFilters[key];
-          return !value || value === ALL || row[key] === value;
+          return !value || value === ALL || normalizeOptionKey(row[key]) === normalizeOptionKey(value);
         });
         return driverMatch && statusMatch && dateMatch && extraMatch;
       }),
@@ -252,7 +264,14 @@ export default function BookingHistory() {
     const result = downloadBookingsPdf({
       title: config.title,
       columns: columns.map((column) => column.label),
-      rows: filtered.map((row) => columns.map((column) => row[column.key])),
+      rows: filtered.map((row) =>
+        columns.map((column) => {
+          const val = row[column.key];
+          if (column.type === "date") return formatDisplayDate(val);
+          if (column.type === "total") return formatDisplayTotal(val);
+          return val;
+        })
+      ),
       fileName: `${type}-bookings.pdf`,
     });
 
@@ -359,28 +378,19 @@ export default function BookingHistory() {
         )}
 
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[960px] border-separate border-spacing-0 text-sm">
+          <table className="w-full border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr>
-                {config.columns.map((column) => {
-                  const Icon = columnIcons[column.key];
-                  return (
-                    <th
-                      key={column.key}
-                      className="whitespace-nowrap bg-table-head px-3 py-3 text-left font-semibold text-ink first:rounded-l-[10px]"
-                    >
-                      <span className="flex items-center gap-1.5">
-                        {Icon && <Icon size={14} className="flex-none text-ink-muted" />}
-                        {column.label}
-                      </span>
-                    </th>
-                  );
-                })}
-                <th className="whitespace-nowrap rounded-r-[10px] bg-table-head px-3 py-3 text-left font-semibold text-ink">
-                  <span className="flex items-center gap-1.5">
-                    <Settings2 size={14} className="flex-none text-ink-muted" />
-                    Action
-                  </span>
+                {config.columns.map((column) => (
+                  <th
+                    key={column.key}
+                    className="bg-table-head px-2.5 py-3 text-left text-[13px] font-semibold leading-snug text-ink first:rounded-l-[10px]"
+                  >
+                    {column.label}
+                  </th>
+                ))}
+                <th className="whitespace-nowrap rounded-r-[10px] bg-table-head px-2.5 py-3 text-left text-[13px] font-semibold text-ink">
+                  Action
                 </th>
               </tr>
             </thead>
@@ -388,18 +398,18 @@ export default function BookingHistory() {
             <tbody>
               {visibleRows.map((row) => (
                 <tr
-                  key={row.orderId}
+                  key={row.id || row.orderId}
                   className={`transition-all duration-300 ${
                     deletingId === row.orderId ? "-translate-x-2 opacity-0" : "hover:bg-hover"
                   }`}
                 >
                   {config.columns.map((column) => (
-                    <td key={column.key} className="border-b border-line-soft px-3 py-4 align-middle">
+                    <td key={column.key} className="border-b border-line-soft px-2.5 py-3.5 align-middle">
                       <Cell column={column} row={row} />
                     </td>
                   ))}
 
-                  <td className="border-b border-line-soft px-3 py-4">
+                  <td className="border-b border-line-soft px-2.5 py-3.5 align-middle">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"

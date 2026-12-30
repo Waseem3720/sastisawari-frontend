@@ -68,14 +68,33 @@ export default function RentalSettings() {
       api.get("/admin/rental/settings"),
     ]);
 
+    let loadedVehicles = [];
     if (vehiclesRes.status === "fulfilled") {
-      setVehicleTypes(Array.isArray(vehiclesRes.value) ? vehiclesRes.value : []);
+      loadedVehicles = Array.isArray(vehiclesRes.value) ? vehiclesRes.value : [];
+      setVehicleTypes(loadedVehicles);
     } else {
       pendingErrors.push(`Vehicle categories: ${vehiclesRes.reason?.message || "Failed to load"}`);
     }
 
     if (settingsRes.status === "fulfilled" && settingsRes.value) {
-      setSettings({ ...DEFAULT_RENTAL_SETTINGS, ...settingsRes.value });
+      const knownCodes = new Set(
+        loadedVehicles
+          .filter((v) => v && v.is_active !== false)
+          .map((v) => String(v.code || "").trim().toLowerCase())
+          .filter(Boolean)
+      );
+      const rawAllowed = Array.isArray(settingsRes.value.allowed_vehicle_codes)
+        ? settingsRes.value.allowed_vehicle_codes
+        : DEFAULT_RENTAL_SETTINGS.allowed_vehicle_codes;
+      const cleanedAllowed =
+        knownCodes.size > 0
+          ? rawAllowed.map((c) => String(c || "").trim().toLowerCase()).filter((c) => knownCodes.has(c))
+          : rawAllowed;
+      setSettings({
+        ...DEFAULT_RENTAL_SETTINGS,
+        ...settingsRes.value,
+        allowed_vehicle_codes: cleanedAllowed,
+      });
       setDirty(false);
     } else if (settingsRes.status === "rejected") {
       pendingErrors.push(`Rental settings: ${settingsRes.reason?.message || "Failed to load"}`);
@@ -112,7 +131,19 @@ export default function RentalSettings() {
   };
 
   const handleSave = async () => {
-    const validation = validateRentalSettingsInput(settings);
+    const knownCodes = new Set(
+      activeVehicles.map((v) => String(v.code || "").trim().toLowerCase()).filter(Boolean)
+    );
+    const cleanedAllowed =
+      knownCodes.size > 0
+        ? (settings.allowed_vehicle_codes || [])
+            .map((c) => String(c || "").trim().toLowerCase())
+            .filter((c) => knownCodes.has(c))
+        : settings.allowed_vehicle_codes;
+    const validation = validateRentalSettingsInput({
+      ...settings,
+      allowed_vehicle_codes: cleanedAllowed,
+    });
     if (!validation.ok) {
       showToast(validation.error, "error");
       return;
@@ -195,7 +226,7 @@ export default function RentalSettings() {
           {activeTab === "rules" && (
             <SettingsCard
               title="Service Availability & Driver Options"
-              subtitle="Controls whether Rental bookings are active and which chauffeur/destination rules apply"
+              description="Controls whether Rental bookings are active and which chauffeur/destination rules apply"
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-center justify-between rounded-xl bg-input px-4 py-3">
@@ -243,24 +274,26 @@ export default function RentalSettings() {
                 </div>
 
                 <div>
-                  <FieldLabel label="Minimum Booked Hours" />
+                  <FieldLabel>Minimum Booked Hours</FieldLabel>
                   <SettingInput
                     type="number"
                     min="1"
                     max="168"
+                    ariaLabel="Minimum Booked Hours"
                     value={settings.min_booked_hours}
-                    onChange={(v) => patchSetting("min_booked_hours", v)}
+                    onChange={(event) => patchSetting("min_booked_hours", event.target.value)}
                   />
                 </div>
 
                 <div>
-                  <FieldLabel label="Maximum Booked Hours" />
+                  <FieldLabel>Maximum Booked Hours</FieldLabel>
                   <SettingInput
                     type="number"
                     min="1"
                     max="720"
+                    ariaLabel="Maximum Booked Hours"
                     value={settings.max_booked_hours}
-                    onChange={(v) => patchSetting("max_booked_hours", v)}
+                    onChange={(event) => patchSetting("max_booked_hours", event.target.value)}
                   />
                 </div>
               </div>
@@ -270,7 +303,7 @@ export default function RentalSettings() {
           {activeTab === "overtime" && (
             <SettingsCard
               title="Overtime, Bidding & Cancellation Policy"
-              subtitle="Authoritative server rules used on offer floor, trip completion surcharges, and scheduling"
+              description="Authoritative server rules used on offer floor, trip completion surcharges, and scheduling"
             >
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="flex items-center justify-between rounded-xl bg-input px-4 py-3 sm:col-span-2">
@@ -287,58 +320,69 @@ export default function RentalSettings() {
                 </div>
 
                 <div>
-                  <FieldLabel label="Overtime Grace Period (Minutes)" />
+                  <FieldLabel>Overtime Grace Period (Minutes)</FieldLabel>
                   <SettingInput
                     type="number"
                     min="0"
                     max="120"
+                    ariaLabel="Overtime Grace Period (Minutes)"
                     value={settings.overtime_grace_minutes}
-                    onChange={(v) => patchSetting("overtime_grace_minutes", v)}
+                    onChange={(event) => patchSetting("overtime_grace_minutes", event.target.value)}
                   />
                 </div>
 
                 <div>
-                  <FieldLabel label="Max Bid Discount Below Package Fare (%)" />
+                  <FieldLabel>Max Bid Discount Below Package Fare (%)</FieldLabel>
                   <SettingInput
                     type="number"
                     min="0"
                     max="100"
                     step="0.5"
+                    ariaLabel="Max Bid Discount Below Package Fare (%)"
                     value={settings.default_min_bid_below_percent}
-                    onChange={(v) => patchSetting("default_min_bid_below_percent", v)}
+                    onChange={(event) =>
+                      patchSetting("default_min_bid_below_percent", event.target.value)
+                    }
                   />
                 </div>
 
                 <div>
-                  <FieldLabel label="Free Cancellation Window (Minutes before pickup)" />
+                  <FieldLabel>Free Cancellation Window (Minutes before pickup)</FieldLabel>
                   <SettingInput
                     type="number"
                     min="0"
                     max="10080"
+                    ariaLabel="Free Cancellation Window (Minutes before pickup)"
                     value={settings.cancellation_free_window_mins}
-                    onChange={(v) => patchSetting("cancellation_free_window_mins", v)}
+                    onChange={(event) =>
+                      patchSetting("cancellation_free_window_mins", event.target.value)
+                    }
                   />
                 </div>
 
                 <div>
-                  <FieldLabel label="Minimum Advance Notice for Scheduled Rentals (Minutes)" />
+                  <FieldLabel>Minimum Advance Notice for Scheduled Rentals (Minutes)</FieldLabel>
                   <SettingInput
                     type="number"
                     min="0"
                     max="10080"
+                    ariaLabel="Minimum Advance Notice for Scheduled Rentals (Minutes)"
                     value={settings.advance_booking_min_minutes}
-                    onChange={(v) => patchSetting("advance_booking_min_minutes", v)}
+                    onChange={(event) =>
+                      patchSetting("advance_booking_min_minutes", event.target.value)
+                    }
                   />
                 </div>
 
                 <div>
-                  <FieldLabel label="Driver Search Timer (Seconds)" />
+                  <FieldLabel>Driver Search Timer (Seconds)</FieldLabel>
                   <SettingInput
                     type="number"
                     min="15"
                     max="3600"
+                    ariaLabel="Driver Search Timer (Seconds)"
                     value={settings.search_timer_seconds}
-                    onChange={(v) => patchSetting("search_timer_seconds", v)}
+                    onChange={(event) => patchSetting("search_timer_seconds", event.target.value)}
                   />
                 </div>
               </div>
@@ -348,7 +392,7 @@ export default function RentalSettings() {
           {activeTab === "vehicles" && (
             <SettingsCard
               title="Allowed Rental Vehicle Categories"
-              subtitle="Only drivers whose active registered vehicle category is checked here can bid or view Rental requests"
+              description="Only drivers whose active registered vehicle category is checked here can bid or view Rental requests"
             >
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {activeVehicles.map((vt) => {

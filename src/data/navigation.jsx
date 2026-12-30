@@ -52,6 +52,17 @@ export const navigation = [
     ],
   },
   {
+    section: "Service Offerings",
+    items: [
+      { label: "Services", path: "/services", icon: Car },
+      { label: "Cab Settings", path: "/services/cab", icon: Car },
+      { label: "Intercity Settings", path: "/services/intercity", icon: Navigation },
+      { label: "Parcel Settings", path: "/services/parcel", icon: ClipboardList },
+      { label: "Rental Settings", path: "/services/rental", icon: ClipboardList },
+      { label: "Freight Settings", path: "/services/freight", icon: Car },
+    ],
+  },
+  {
     section: "Customer Management",
     items: [{ label: "Customers", path: "/customers", icon: CircleUser }],
   },
@@ -106,17 +117,6 @@ export const navigation = [
   {
     section: "SOS Management",
     items: [{ label: "SOS Alerts", path: "/sos/alerts", icon: AlertTriangle }],
-  },
-  {
-    section: "Service Offerings",
-    items: [
-      { label: "Services", path: "/services", icon: Car },
-      { label: "Cab Settings", path: "/services/cab", icon: Car },
-      { label: "Intercity Settings", path: "/services/intercity", icon: Navigation },
-      { label: "Parcel Settings", path: "/services/parcel", icon: ClipboardList },
-      { label: "Rental Settings", path: "/services/rental", icon: ClipboardList },
-      { label: "Freight Settings", path: "/services/freight", icon: Car },
-    ],
   },
   {
     section: "Zone Management",

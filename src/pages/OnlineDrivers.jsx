@@ -41,6 +41,22 @@ const validCoords = (lat, lng) =>
 const formatRideStatus = (raw) =>
   raw ? String(raw).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Active";
 
+const STALE_PING_MS = 10 * 60 * 1000;
+
+const formatLastPing = (raw) => {
+  if (!raw) return { label: "Ping time unavailable", stale: false };
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return { label: "Ping time unavailable", stale: false };
+  const diffMs = Math.max(0, Date.now() - parsed.getTime());
+  const stale = diffMs > STALE_PING_MS;
+  if (diffMs < 60_000) return { label: "Pinged just now", stale: false };
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 60) return { label: `Pinged ${mins}m ago`, stale };
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return { label: `Pinged ${hours}h ago`, stale: true };
+  return { label: `Pinged ${parsed.toLocaleDateString()}`, stale: true };
+};
+
 export default function OnlineDrivers() {
   const [locationRows, setLocationRows] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -123,6 +139,8 @@ export default function OnlineDrivers() {
           id: row.driver_user_id,
           profileId: row.driver_profile_id || null,
           name: driverName,
+          avatarUrl: row.avatar_url || "",
+          lastPingAt: row.last_ping_at || null,
           vehicleLabel: vehicleSummary,
           vehicle: {
             plate,
@@ -293,7 +311,9 @@ export default function OnlineDrivers() {
               </div>
             ) : (
               <ul className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
-                {onlineDrivers.map((driver) => (
+                {onlineDrivers.map((driver) => {
+                  const pingMeta = formatLastPing(driver.lastPingAt);
+                  return (
                   <li
                     key={driver.id}
                     className="rounded-xl bg-surface p-3 shadow-2xs ring-1 ring-line-soft transition hover:ring-line"
@@ -305,8 +325,18 @@ export default function OnlineDrivers() {
                         className="flex min-w-0 flex-1 items-start gap-3 text-left"
                         title="Focus driver on map"
                       >
-                        <span className="relative mt-0.5 grid size-9 flex-none place-items-center rounded-full bg-avatar text-ink-muted">
-                          <MapPin size={16} />
+                        <span className="relative mt-0.5 size-9 flex-none">
+                          {driver.avatarUrl ? (
+                            <img
+                              src={driver.avatarUrl}
+                              alt={driver.name}
+                              className="size-9 rounded-full object-cover ring-1 ring-line-soft"
+                            />
+                          ) : (
+                            <span className="grid size-9 place-items-center rounded-full bg-avatar text-ink-muted">
+                              <MapPin size={16} />
+                            </span>
+                          )}
                           <span
                             className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-surface ${
                               driver.isOnActiveRide ? "bg-brand" : "bg-accent-green"
@@ -330,6 +360,13 @@ export default function OnlineDrivers() {
                           </span>
                           <span className="mt-0.5 block truncate text-[12px] text-ink-muted">
                             {driver.vehicleLabel}
+                          </span>
+                          <span
+                            className={`mt-0.5 block truncate text-[11px] ${
+                              pingMeta.stale ? "font-medium text-amber-text" : "text-ink-muted"
+                            }`}
+                          >
+                            {pingMeta.label}
                           </span>
                         </span>
                       </button>
@@ -379,7 +416,8 @@ export default function OnlineDrivers() {
                       </div>
                     )}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>

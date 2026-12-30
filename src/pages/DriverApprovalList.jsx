@@ -33,8 +33,10 @@ export default function DriverApprovalList({ mode = "approved" }) {
     );
     if (!ok) return;
 
-    setDriverVerified(driver.id, verified);
-    showToast(verified ? "Driver approved" : "Driver approval rejected");
+    const res = await setDriverVerified(driver.id, verified);
+    if (res?.ok) {
+      showToast(verified ? "Driver approved" : "Driver approval rejected");
+    }
   };
   const rows = drivers.filter((driver) => (isApproved ? driver.verified : !driver.verified));
 
@@ -76,12 +78,13 @@ export default function DriverApprovalList({ mode = "approved" }) {
         </div>
 
         <div className="mt-6 overflow-x-auto">
-          <table className="w-full min-w-[1100px] border-separate border-spacing-0 text-sm">
+          <table className="w-full min-w-[1150px] border-separate border-spacing-0 text-sm">
             <thead>
               <tr>
                 {[
                   "Profile Image",
                   "Full Name",
+                  "Phone",
                   "Email",
                   "Gender",
                   "CreatedAt",
@@ -118,9 +121,9 @@ export default function DriverApprovalList({ mode = "approved" }) {
                   </td>
                   <td className="border-b border-line-soft px-4 py-3">
                     <p className="whitespace-nowrap font-semibold text-ink">{driver.name}</p>
-                    <p className="mt-0.5 whitespace-nowrap text-[13px] text-ink-muted">
-                      {driver.phone}
-                    </p>
+                  </td>
+                  <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
+                    {driver.phone || "—"}
                   </td>
                   <td className="whitespace-nowrap border-b border-line-soft px-4 py-3 text-ink">
                     {driver.email}
@@ -201,7 +204,7 @@ export default function DriverApprovalList({ mode = "approved" }) {
 
               {visibleRows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center text-ink-muted">
+                  <td colSpan={10} className="px-4 py-12 text-center text-ink-muted">
                     {isApproved ? "No approved drivers yet." : "No pending approvals."}
                   </td>
                 </tr>

@@ -69,8 +69,10 @@ export default function ParcelSettings() {
         api.get("/admin/parcel/settings"),
       ]);
 
+    let loadedVehicles = [];
     if (vehiclesRes.status === "fulfilled") {
-      setVehicleTypes(Array.isArray(vehiclesRes.value) ? vehiclesRes.value : []);
+      loadedVehicles = Array.isArray(vehiclesRes.value) ? vehiclesRes.value : [];
+      setVehicleTypes(loadedVehicles);
     } else {
       pendingErrors.push(`Vehicle categories: ${vehiclesRes.reason?.message || "Failed to load"}`);
     }
@@ -95,15 +97,23 @@ export default function ParcelSettings() {
 
     if (parcelSettingsRes.status === "fulfilled" && parcelSettingsRes.value) {
       const val = parcelSettingsRes.value;
+      const knownCodes = new Set(
+        loadedVehicles.map((v) => String(v?.code || "").trim().toLowerCase()).filter(Boolean)
+      );
+      const rawAllowed = Array.isArray(val.allowed_vehicle_codes)
+        ? val.allowed_vehicle_codes
+        : DEFAULT_PARCEL_SETTINGS.allowed_vehicle_codes;
+      const cleanedAllowed =
+        knownCodes.size > 0
+          ? rawAllowed.map((c) => String(c || "").trim().toLowerCase()).filter((c) => knownCodes.has(c))
+          : rawAllowed;
       setSettings({
         ...DEFAULT_PARCEL_SETTINGS,
         ...val,
         weight_tiers: Array.isArray(val.weight_tiers) && val.weight_tiers.length
           ? val.weight_tiers
           : DEFAULT_PARCEL_SETTINGS.weight_tiers,
-        allowed_vehicle_codes: Array.isArray(val.allowed_vehicle_codes)
-          ? val.allowed_vehicle_codes
-          : DEFAULT_PARCEL_SETTINGS.allowed_vehicle_codes,
+        allowed_vehicle_codes: cleanedAllowed,
       });
     } else if (parcelSettingsRes.status === "rejected") {
       pendingErrors.push(`Parcel settings: ${parcelSettingsRes.reason?.message || "Failed to load"}`);
@@ -247,7 +257,19 @@ export default function ParcelSettings() {
 
   const handleSaveSettings = async () => {
     setSectionError("");
-    const check = validateParcelSettingsInput(settings);
+    const knownCodes = new Set(
+      vehicleTypes.map((v) => String(v?.code || "").trim().toLowerCase()).filter(Boolean)
+    );
+    const cleanedAllowed =
+      knownCodes.size > 0
+        ? (settings.allowed_vehicle_codes || [])
+            .map((c) => String(c || "").trim().toLowerCase())
+            .filter((c) => knownCodes.has(c))
+        : settings.allowed_vehicle_codes;
+    const check = validateParcelSettingsInput({
+      ...settings,
+      allowed_vehicle_codes: cleanedAllowed,
+    });
     if (!check.ok) {
       setSectionError(check.error);
       showToast(check.error, "error");

@@ -1,12 +1,29 @@
-import { TrendingUp } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import CoinsArt from "./CoinsArt.jsx";
 
-export default function DashStatCard({ label, value, delta, Icon, to, delay = 0 }) {
+export default function DashStatCard({
+  label,
+  value,
+  delta,
+  deltaLabel = "vs last week",
+  trend = "flat",
+  Icon,
+  to,
+  delay = 0,
+}) {
   const Wrapper = to ? Link : "article";
   const wrapperProps = to
     ? { to, "aria-label": `${label} page kholo` }
     : { style: { animationDelay: `${delay}ms` } };
+
+  const TrendIcon = trend === "up" ? TrendingUp : trend === "down" ? TrendingDown : Minus;
+  const trendTone =
+    trend === "up"
+      ? "text-teal-text"
+      : trend === "down"
+        ? "text-red-text"
+        : "text-ink-muted";
 
   return (
     <Wrapper
@@ -27,11 +44,13 @@ export default function DashStatCard({ label, value, delta, Icon, to, delay = 0 
           <p className="mt-1 truncate text-[23px] font-extrabold leading-tight tracking-tight text-ink">
             {value}
           </p>
-          <p className="mt-1.5 flex items-center gap-1 text-[12px] font-semibold text-teal-text">
-            <TrendingUp size={13} strokeWidth={2.4} />
-            {delta}
-            <span className="font-medium text-ink-muted">vs last week</span>
-          </p>
+          {delta ? (
+            <p className={`mt-1.5 flex items-center gap-1 text-[12px] font-semibold ${trendTone}`}>
+              <TrendIcon size={13} strokeWidth={2.4} />
+              {delta}
+              {deltaLabel && <span className="font-medium text-ink-muted">{deltaLabel}</span>}
+            </p>
+          ) : null}
         </div>
       </div>
     </Wrapper>

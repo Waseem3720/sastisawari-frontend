@@ -667,8 +667,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   max={10}
+                  ariaLabel="Max Loaders per Booking"
                   value={settings.max_loaders}
-                  onChange={(val) => updateSetting("max_loaders", val)}
+                  onChange={(e) => updateSetting("max_loaders", e.target.value)}
                 />
               </div>
               <div>
@@ -677,8 +678,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Default Loader Rate / Person (PKR)"
                   value={settings.loader_rate_per_person}
-                  onChange={(val) => updateSetting("loader_rate_per_person", val)}
+                  onChange={(e) => updateSetting("loader_rate_per_person", e.target.value)}
                 />
               </div>
               <div>
@@ -687,8 +689,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Closed Body Default Surcharge (PKR)"
                   value={settings.closed_body_surcharge}
-                  onChange={(val) => updateSetting("closed_body_surcharge", val)}
+                  onChange={(e) => updateSetting("closed_body_surcharge", e.target.value)}
                 />
               </div>
               <div>
@@ -697,8 +700,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Helper / Ride-Along Assist Fee (PKR)"
                   value={settings.passenger_assist_fee}
-                  onChange={(val) => updateSetting("passenger_assist_fee", val)}
+                  onChange={(e) => updateSetting("passenger_assist_fee", e.target.value)}
                 />
               </div>
               <div>
@@ -707,8 +711,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Extra Stop Charge (PKR / stop)"
                   value={settings.extra_stop_fee}
-                  onChange={(val) => updateSetting("extra_stop_fee", val)}
+                  onChange={(e) => updateSetting("extra_stop_fee", e.target.value)}
                 />
               </div>
               <div>
@@ -717,8 +722,9 @@ export default function FreightSettings() {
                   type="number"
                   min={1}
                   step="1"
+                  ariaLabel="Max Global Cargo Weight (kg)"
                   value={settings.max_weight_kg}
-                  onChange={(val) => updateSetting("max_weight_kg", val)}
+                  onChange={(e) => updateSetting("max_weight_kg", e.target.value)}
                 />
               </div>
               <div>
@@ -726,8 +732,9 @@ export default function FreightSettings() {
                 <SettingInput
                   type="number"
                   min={0}
+                  ariaLabel="Free Loading/Unloading Wait (mins)"
                   value={settings.waiting_free_minutes}
-                  onChange={(val) => updateSetting("waiting_free_minutes", val)}
+                  onChange={(e) => updateSetting("waiting_free_minutes", e.target.value)}
                 />
               </div>
               <div>
@@ -736,8 +743,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Waiting / Demurrage Charge (PKR / min)"
                   value={settings.waiting_charge_per_min}
-                  onChange={(val) => updateSetting("waiting_charge_per_min", val)}
+                  onChange={(e) => updateSetting("waiting_charge_per_min", e.target.value)}
                 />
               </div>
               <div>
@@ -746,8 +754,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Fragile Cargo Handling Fee (PKR)"
                   value={settings.fragile_surcharge}
-                  onChange={(val) => updateSetting("fragile_surcharge", val)}
+                  onChange={(e) => updateSetting("fragile_surcharge", e.target.value)}
                 />
               </div>
               <div>
@@ -757,8 +766,9 @@ export default function FreightSettings() {
                   min={0}
                   max={50}
                   step="0.1"
+                  ariaLabel="Cargo Insurance Rate (%)"
                   value={settings.insurance_percent}
-                  onChange={(val) => updateSetting("insurance_percent", val)}
+                  onChange={(e) => updateSetting("insurance_percent", e.target.value)}
                 />
               </div>
               <div>
@@ -767,8 +777,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="100"
+                  ariaLabel="Max Declared Value (PKR)"
                   value={settings.max_declared_value}
-                  onChange={(val) => updateSetting("max_declared_value", val)}
+                  onChange={(e) => updateSetting("max_declared_value", e.target.value)}
                 />
               </div>
             </div>
@@ -836,8 +847,9 @@ export default function FreightSettings() {
                   type="number"
                   min={15}
                   max={3600}
+                  ariaLabel="Search Timer (sec)"
                   value={settings.search_timer_seconds}
-                  onChange={(val) => updateSetting("search_timer_seconds", val)}
+                  onChange={(e) => updateSetting("search_timer_seconds", e.target.value)}
                 />
               </div>
               <div>
@@ -847,8 +859,9 @@ export default function FreightSettings() {
                   min={0}
                   max={100}
                   step="0.5"
+                  ariaLabel="Min Bid Discount Below Floor (%)"
                   value={settings.default_min_bid_below_percent}
-                  onChange={(val) => updateSetting("default_min_bid_below_percent", val)}
+                  onChange={(e) => updateSetting("default_min_bid_below_percent", e.target.value)}
                 />
               </div>
               <div>
@@ -857,8 +870,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   max={43200}
+                  ariaLabel="Scheduled Advance Notice (mins)"
                   value={settings.advance_booking_min_minutes}
-                  onChange={(val) => updateSetting("advance_booking_min_minutes", val)}
+                  onChange={(e) => updateSetting("advance_booking_min_minutes", e.target.value)}
                 />
               </div>
               <div>
@@ -867,8 +881,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="COD Collection Fee (PKR)"
                   value={settings.cod_fee}
-                  onChange={(val) => updateSetting("cod_fee", val)}
+                  onChange={(e) => updateSetting("cod_fee", e.target.value)}
                 />
               </div>
             </div>
@@ -881,8 +896,9 @@ export default function FreightSettings() {
                     type="number"
                     min={0}
                     max={23}
+                    ariaLabel="Night Start Hour (0–23)"
                     value={settings.night_start_hour}
-                    onChange={(val) => updateSetting("night_start_hour", val)}
+                    onChange={(e) => updateSetting("night_start_hour", e.target.value)}
                   />
                 </div>
                 <div>
@@ -891,8 +907,9 @@ export default function FreightSettings() {
                     type="number"
                     min={0}
                     max={23}
+                    ariaLabel="Night End Hour (0–23)"
                     value={settings.night_end_hour}
-                    onChange={(val) => updateSetting("night_end_hour", val)}
+                    onChange={(e) => updateSetting("night_end_hour", e.target.value)}
                   />
                 </div>
               </div>
@@ -956,8 +973,9 @@ export default function FreightSettings() {
                   type="number"
                   min={1}
                   max={20}
+                  ariaLabel="OTP Max Attempts"
                   value={settings.otp_max_attempts}
-                  onChange={(val) => updateSetting("otp_max_attempts", val)}
+                  onChange={(e) => updateSetting("otp_max_attempts", e.target.value)}
                 />
               </div>
               <div>
@@ -966,8 +984,9 @@ export default function FreightSettings() {
                   type="number"
                   min={1}
                   max={1440}
+                  ariaLabel="OTP Lockout Minutes"
                   value={settings.otp_lockout_minutes}
-                  onChange={(val) => updateSetting("otp_lockout_minutes", val)}
+                  onChange={(e) => updateSetting("otp_lockout_minutes", e.target.value)}
                 />
               </div>
               <div>
@@ -976,8 +995,9 @@ export default function FreightSettings() {
                   type="number"
                   min={1}
                   max={10}
+                  ariaLabel="Max Delivery Attempts"
                   value={settings.max_delivery_attempts}
-                  onChange={(val) => updateSetting("max_delivery_attempts", val)}
+                  onChange={(e) => updateSetting("max_delivery_attempts", e.target.value)}
                 />
               </div>
               <div>
@@ -986,8 +1006,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Redelivery Retry Fee (PKR)"
                   value={settings.retry_fee}
-                  onChange={(val) => updateSetting("retry_fee", val)}
+                  onChange={(e) => updateSetting("retry_fee", e.target.value)}
                 />
               </div>
               <div>
@@ -997,8 +1018,9 @@ export default function FreightSettings() {
                   min={0}
                   max={200}
                   step="1"
+                  ariaLabel="Return-to-Origin Fee (%)"
                   value={settings.return_to_origin_fee_percent}
-                  onChange={(val) => updateSetting("return_to_origin_fee_percent", val)}
+                  onChange={(e) => updateSetting("return_to_origin_fee_percent", e.target.value)}
                 />
               </div>
               <div>
@@ -1007,8 +1029,9 @@ export default function FreightSettings() {
                   type="number"
                   min={0}
                   step="0.01"
+                  ariaLabel="Return-to-Origin Min Fee (PKR)"
                   value={settings.return_to_origin_min_fee}
-                  onChange={(val) => updateSetting("return_to_origin_min_fee", val)}
+                  onChange={(e) => updateSetting("return_to_origin_min_fee", e.target.value)}
                 />
               </div>
             </div>

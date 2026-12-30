@@ -30,7 +30,6 @@ const statIcons = {
   customers: Users,
   earnings: Coins,
 };
-const statDeltas = ["+12%", "+8%", "+10%", "+14%", "+9%"];
 
 const rideTones = {
   blue: { circle: "bg-blue-bg", badge: "bg-blue-bg text-blue-text", text: "text-blue-text" },
@@ -137,7 +136,9 @@ export default function Dashboard() {
             key={stat.id}
             label={stat.label}
             value={stat.value}
-            delta={statDeltas[index] || "+10%"}
+            delta={stat.delta}
+            deltaLabel={stat.deltaLabel}
+            trend={stat.trend}
             Icon={statIcons[stat.icon] || Wallet}
             to={stat.to}
             delay={index * 70}

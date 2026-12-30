@@ -65,6 +65,8 @@ const infoIcons = {
   extraHourFare: Wallet,
   extraKmFare: Wallet,
   overtimeInfo: Timer,
+  surgeInfo: Timer,
+  recommendedFare: Wallet,
 };
 
 const heroIcons = { ruler: Ruler, clock: Clock };
@@ -261,7 +263,17 @@ export default function BookingDetail() {
         ? `${vertical.delivery_attempt_count} / ${vertical.max_delivery_attempts ?? 2}`
         : "0",
     zoneName: vertical.zone_name || "Default Citywide",
+    surgeInfo: `${Number(vertical.surge_multiplier ?? ride.surge_multiplier ?? 1).toFixed(2)}x${
+      Number(vertical.night_surcharge_applied || 0) > 0
+        ? ` (+${formatMoney(vertical.night_surcharge_applied)} night)`
+        : ""
+    }`,
+    recommendedFare:
+      vertical.recommended_fare != null
+        ? formatMoney(vertical.recommended_fare)
+        : formatMoney(ride.passenger_proposed_fare),
     customer: passenger.full_name || "—",
+    customerAvatar: passenger.avatar_url || "",
     customerEmail: passenger.email || "—",
     customerPhone: passenger.phone_number || "—",
     paymentStatus: ride.payment_status ? titleCase(ride.payment_status) : "Pending",
@@ -269,9 +281,27 @@ export default function BookingDetail() {
     cancelReason: ride.cancellation_reason || "—",
   };
 
-  /* Vehicle, capacity, charges aur times row ke API fields se aate hain. */
-  const pickupTime = row.pickup ?? "—";
-  const dropTime = row.drop ?? "—";
+  const createdOn = row.date;
+  const isCancelled = row.rideStatus === "Cancelled";
+  const isCompleted = row.rideStatus === "Completed";
+
+  /* Vehicle, capacity, charges aur actual timestamps ride API fields se aate hain. */
+  const pickupTime =
+    row.startedAt !== "—"
+      ? row.startedAt
+      : vertical.pickup_verified_at
+        ? formatDate(vertical.pickup_verified_at)
+        : row.scheduledPickup !== "Immediate"
+          ? row.scheduledPickup
+          : "Pending";
+  const dropTime =
+    row.completedAt !== "—"
+      ? row.completedAt
+      : vertical.delivery_verified_at
+        ? formatDate(vertical.delivery_verified_at)
+        : isCancelled && ride.cancelled_at
+          ? formatDate(ride.cancelled_at)
+          : "Pending";
   const derivedFields = {
     vehicle: row.vehicle ?? "—",
     capacity: row.capacity ?? "—",
@@ -279,10 +309,6 @@ export default function BookingDetail() {
     loaders: row.loaders ?? "—",
     loaderCharge: row.loaderCharge ?? "—",
   };
-
-  const createdOn = row.date;
-  const isCancelled = row.rideStatus === "Cancelled";
-  const isCompleted = row.rideStatus === "Completed";
   /* Dabbe ki asli value dikhao â sab kuch "Pending" mein collapse nahi (BUG-10). */
   const paymentLabel = row.paymentStatus || "Pending";
   const showDrop = extra.showDrop !== false;
@@ -316,12 +342,24 @@ export default function BookingDetail() {
     }
   };
 
+  const isPickedUp =
+    row.startedAt !== "—" ||
+    Boolean(vertical.pickup_verified_at) ||
+    ["Ongoing", "Completed"].includes(row.rideStatus);
+
   const timeline = [
     { label: "Booked", time: row.date, state: "done" },
     {
       label: "Picked Up",
-      time: row.startedAt !== "—" ? row.startedAt : extra.pickedUp ? row.date : "Pending",
-      state: row.startedAt !== "—" || extra.pickedUp ? "done-warn" : "waiting",
+      time:
+        row.startedAt !== "—"
+          ? row.startedAt
+          : vertical.pickup_verified_at
+            ? formatDate(vertical.pickup_verified_at)
+            : isPickedUp
+              ? row.date
+              : "Pending",
+      state: isPickedUp ? "done-warn" : "waiting",
     },
     {
       label: "Completed",
@@ -444,7 +482,7 @@ export default function BookingDetail() {
         </div>
       </section>
 
-      <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="mt-7 grid items-start gap-6 lg:grid-cols-2">
         {/* left column */}
         <div className="space-y-6">
           <div>
@@ -530,51 +568,8 @@ export default function BookingDetail() {
             </div>
           </article>
 
-          <div>
-            <SectionTitle icon={Timer} title="Activity" />
-
+          {isParcel && (
             <article className="rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-violet-bg text-violet-text">
-                  <Timer size={18} />
-                </span>
-                <h3 className="text-lg font-bold text-ink">Trip Timeline</h3>
-              </div>
-
-              <ul className="mt-5 space-y-0">
-                {timeline.map((step, index) => (
-                  <li key={step.label} className="relative flex gap-4 pb-6 last:pb-0">
-                    {index !== timeline.length - 1 && (
-                      <span className="absolute left-[19px] top-10 h-[calc(100%-2.5rem)] border-l border-dashed border-line" />
-                    )}
-                    <span
-                      className={`grid size-10 flex-none place-items-center rounded-full transition-colors ${
-                        step.state === "done"
-                          ? "bg-blue-bg text-blue-text"
-                          : step.state === "done-warn"
-                            ? "bg-amber-bg text-amber-text"
-                            : "bg-input text-ink-muted"
-                      }`}
-                    >
-                      {step.state === "done" || step.state === "done-warn" ? (
-                        <CheckCircle2 size={18} />
-                      ) : index === 1 ? (
-                        <Car size={17} />
-                      ) : (
-                        <Flag size={17} />
-                      )}
-                    </span>
-                    <div className="pt-1">
-                      <p className="text-sm font-semibold text-ink">{step.label}</p>
-                      <p className="mt-0.5 text-[13px] text-ink-muted">{step.time}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </article>
-
-            {isParcel && (
-              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-xl bg-amber-bg text-amber-text">
                     <Package size={18} />
@@ -667,7 +662,7 @@ export default function BookingDetail() {
             )}
 
             {isRental && (
-              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+              <article className="rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-xl bg-amber-bg text-amber-text">
                     <Clock size={18} />
@@ -709,7 +704,7 @@ export default function BookingDetail() {
             )}
 
             {isFreight && (
-              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+              <article className="rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
                 <div className="flex items-center gap-3">
                   <span className="grid size-10 place-items-center rounded-xl bg-amber-bg text-amber-text">
                     <Package size={18} />
@@ -811,39 +806,6 @@ export default function BookingDetail() {
               </article>
             )}
 
-            {isCancelled && (
-              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
-                <div className="flex items-center gap-3">
-                  <span className="grid size-10 place-items-center rounded-xl bg-red-bg text-red-text">
-                    <Ban size={18} />
-                  </span>
-                  <h3 className="text-lg font-bold text-ink">Cancellation</h3>
-                </div>
-
-                <div className="mt-4 space-y-1">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-1 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 place-items-center rounded-lg bg-red-bg text-red-text">
-                        <Ban size={15} />
-                      </span>
-                      <span className="text-sm text-ink-soft">Cancelled By</span>
-                    </div>
-                    <span className="text-sm font-semibold text-ink">{row.cancelledBy}</span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-1 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="grid size-9 place-items-center rounded-lg bg-red-bg text-red-text">
-                        <Tag size={15} />
-                      </span>
-                      <span className="text-sm text-ink-soft">Reason</span>
-                    </div>
-                    <span className="text-sm font-semibold text-ink">{row.cancelReason}</span>
-                  </div>
-                </div>
-              </article>
-            )}
-          </div>
         </div>
 
         {/* right column */}
@@ -860,9 +822,17 @@ export default function BookingDetail() {
               </div>
 
               <div className="mt-5 flex items-center gap-4">
-                <span className="grid size-16 flex-none place-items-center rounded-full bg-avatar text-ink-muted ring-2 ring-violet-bg">
-                  <Users size={26} />
-                </span>
+                {row.customerAvatar ? (
+                  <img
+                    src={row.customerAvatar}
+                    alt={row.customer}
+                    className="size-16 flex-none rounded-full object-cover ring-2 ring-violet-bg"
+                  />
+                ) : (
+                  <span className="grid size-16 flex-none place-items-center rounded-full bg-avatar text-ink-muted ring-2 ring-violet-bg">
+                    <Users size={26} />
+                  </span>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold text-ink">{row.customer}</p>
                   <p className="mt-1 flex items-center gap-2 truncate text-[13px] text-ink-soft">
@@ -1009,6 +979,83 @@ export default function BookingDetail() {
                 </>
               )}
             </article>
+          </div>
+
+          <div>
+            <SectionTitle icon={Timer} title="Activity" />
+
+            <article className="rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+              <div className="flex items-center gap-3">
+                <span className="grid size-10 place-items-center rounded-xl bg-violet-bg text-violet-text">
+                  <Timer size={18} />
+                </span>
+                <h3 className="text-lg font-bold text-ink">Trip Timeline</h3>
+              </div>
+
+              <ul className="mt-5 space-y-0">
+                {timeline.map((step, index) => (
+                  <li key={step.label} className="relative flex gap-4 pb-6 last:pb-0">
+                    {index !== timeline.length - 1 && (
+                      <span className="absolute left-[19px] top-10 h-[calc(100%-2.5rem)] border-l border-dashed border-line" />
+                    )}
+                    <span
+                      className={`grid size-10 flex-none place-items-center rounded-full transition-colors ${
+                        step.state === "done"
+                          ? "bg-blue-bg text-blue-text"
+                          : step.state === "done-warn"
+                            ? "bg-amber-bg text-amber-text"
+                            : "bg-input text-ink-muted"
+                      }`}
+                    >
+                      {step.state === "done" || step.state === "done-warn" ? (
+                        <CheckCircle2 size={18} />
+                      ) : index === 1 ? (
+                        <Car size={17} />
+                      ) : (
+                        <Flag size={17} />
+                      )}
+                    </span>
+                    <div className="pt-1">
+                      <p className="text-sm font-semibold text-ink">{step.label}</p>
+                      <p className="mt-0.5 text-[13px] text-ink-muted">{step.time}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </article>
+
+            {isCancelled && (
+              <article className="mt-6 rounded-2xl bg-surface p-6 shadow-sm ring-1 ring-line/70 transition-colors duration-300">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-10 place-items-center rounded-xl bg-red-bg text-red-text">
+                    <Ban size={18} />
+                  </span>
+                  <h3 className="text-lg font-bold text-ink">Cancellation</h3>
+                </div>
+
+                <div className="mt-4 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-1 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 place-items-center rounded-lg bg-red-bg text-red-text">
+                        <Ban size={15} />
+                      </span>
+                      <span className="text-sm text-ink-soft">Cancelled By</span>
+                    </div>
+                    <span className="text-sm font-semibold text-ink">{row.cancelledBy}</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-1 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 place-items-center rounded-lg bg-red-bg text-red-text">
+                        <Tag size={15} />
+                      </span>
+                      <span className="text-sm text-ink-soft">Reason</span>
+                    </div>
+                    <span className="text-sm font-semibold text-ink">{row.cancelReason}</span>
+                  </div>
+                </div>
+              </article>
+            )}
           </div>
         </div>
       </div>
