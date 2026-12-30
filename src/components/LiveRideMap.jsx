@@ -1,28 +1,17 @@
 import { useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import L from "leaflet";
 import { ArrowRight, MapPin, Radio } from "lucide-react";
 import { useRemoteList } from "../api/collection.js";
 import { useRemoteSettings } from "../api/settings.js";
 import { formatRs } from "../utils/format.js";
 import ProviderMap from "./ProviderMap.jsx";
+import { createLeafletVehicleIcon } from "../utils/mapVehicleIcons.js";
 
 const DEFAULT_CENTER = [31.5204, 74.3587];
 const REFRESH_MS = 20000;
 const PICKUP_COLOR = "#1d4ed8";
 const DROPOFF_COLOR = "#16a34a";
 const DRIVER_COLOR = "#d40d16";
-
-const carIcon = L.divIcon({
-  className: "",
-  iconSize: [26, 26],
-  iconAnchor: [13, 13],
-  html: `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:999px;background:${DRIVER_COLOR};border:2px solid #ffffff;box-shadow:0 3px 8px rgba(0,0,0,.25)">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 17h14M6 17l-1-4 2-4h10l2 4-1 4"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/>
-    </svg>
-  </span>`,
-});
 
 const LEGEND = [
   { label: "Pickup", tone: PICKUP_COLOR },
@@ -186,13 +175,22 @@ export default function LiveRideMap() {
         });
       }
       if (validCoords(location.latitude, location.longitude)) {
+        const vehicleType = ride.vehicle?.vehicle_type_code || ride.vehicle?.vehicle_type_title || "car";
+        const heading = Number(location.heading_degrees) || 0;
         markerList.push({
           kind: "driver",
           popupKey: `ride-${ride.id}`,
           lat: Number(location.latitude),
           lng: Number(location.longitude),
+          vehicleType,
+          heading,
           title: `${ride.driver?.full_name || "Driver"} · Ride #${ride.order_id || ""}`,
-          icon: carIcon,
+          icon: createLeafletVehicleIcon({
+            vehicleType,
+            status: "on_ride",
+            heading,
+            size: 40,
+          }),
           popupHtml: buildDriverPopupHtml(ride),
         });
       }

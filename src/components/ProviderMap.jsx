@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { api } from "../api/client.js";
+import { createGoogleVehicleIcon, createLeafletVehicleIcon } from "../utils/mapVehicleIcons.js";
 
 const DEFAULT_CENTER = [31.5204, 74.3587];
 
@@ -34,14 +35,6 @@ function loadGoogleMapsSdk(apiKey) {
 
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-
-const DRIVER_CAR_SVG = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="#d40d16" stroke="#ffffff" stroke-width="2"/><g transform="translate(7.5 7.5) scale(0.54)" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l-1-4 2-4h10l2 4-1 4"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/></g></svg>`
-);
-
-const DRIVER_CAR_SELECTED_SVG = encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5" fill="rgba(212,13,22,0.22)" stroke="#d40d16" stroke-width="2"/><circle cx="18" cy="18" r="12" fill="#d40d16" stroke="#ffffff" stroke-width="2.2"/><g transform="translate(11.5 11.5) scale(0.54)" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6 17l-1-4 2-4h10l2 4-1 4"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/></g></svg>`
-);
 
 function spreadMarkersForZoom(rawMarkers, mapZoom) {
   const safeZoom = Number.isFinite(Number(mapZoom)) ? Number(mapZoom) : 12;
@@ -98,15 +91,14 @@ function resolvePolylinePoints(line, displayByKey) {
 }
 
 function buildGoogleMarkerIcon(gMaps, item) {
-  if (item.kind === "driver" || (item.icon && !item.color)) {
-    const isSelected = Boolean(item.selected);
-    const size = isSelected ? 36 : 28;
-    const half = size / 2;
-    return {
-      url: `data:image/svg+xml;charset=UTF-8,${isSelected ? DRIVER_CAR_SELECTED_SVG : DRIVER_CAR_SVG}`,
-      scaledSize: new gMaps.Size(size, size),
-      anchor: new gMaps.Point(half, half),
-    };
+  if (item.kind === "driver" || item.kind === "available_driver" || (item.icon && !item.color)) {
+    return createGoogleVehicleIcon(gMaps, {
+      vehicleType: item.vehicleType || "car",
+      status: item.kind === "available_driver" ? "available" : "on_ride",
+      heading: item.heading || 0,
+      selected: Boolean(item.selected),
+      size: 40,
+    });
   }
   return {
     path: gMaps.SymbolPath.CIRCLE,
@@ -333,10 +325,23 @@ const ProviderMap = forwardRef(function ProviderMap(
         });
 
         spread.forEach((item) => {
-          const marker = item.icon
+          const isVehicleMarker = item.kind === "driver" || item.kind === "available_driver";
+          const markerIcon =
+            item.icon ||
+            (isVehicleMarker
+              ? createLeafletVehicleIcon({
+                  vehicleType: item.vehicleType || "car",
+                  status: item.kind === "available_driver" ? "available" : "on_ride",
+                  heading: item.heading || 0,
+                  selected: Boolean(item.selected),
+                  size: 40,
+                })
+              : null);
+
+          const marker = markerIcon
             ? L.marker([item.displayLat, item.displayLng], {
-                icon: item.icon,
-                zIndexOffset: item.selected ? 1000 : 0,
+                icon: markerIcon,
+                zIndexOffset: item.selected ? 1000 : isVehicleMarker ? 500 : 0,
               }).addTo(map)
             : L.circleMarker([item.displayLat, item.displayLng], {
                 radius: item.selected ? 8.5 : 7,

@@ -1,28 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import L from "leaflet";
 import PageHero from "../components/PageHero.jsx";
 import { Car, ExternalLink, MapPin, RefreshCw } from "lucide-react";
 import { api } from "../api/client.js";
 import { useRemoteSettings } from "../api/settings.js";
 import ProviderMap from "../components/ProviderMap.jsx";
+import { createLeafletVehicleIcon } from "../utils/mapVehicleIcons.js";
 
 const DEFAULT_CENTER = [31.5204, 74.3587];
 const REFRESH_MS = 20000;
 const PICKUP_COLOR = "#1d4ed8";
 const DROPOFF_COLOR = "#16a34a";
-const IDLE_DRIVER_COLOR = "#16a34a";
-
-const activeCarIcon = L.divIcon({
-  className: "",
-  iconSize: [26, 26],
-  iconAnchor: [13, 13],
-  html: `<span style="display:grid;place-items:center;width:26px;height:26px;border-radius:999px;background:#d40d16;border:2px solid #ffffff;box-shadow:0 3px 8px rgba(0,0,0,.25)">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5 17h14M6 17l-1-4 2-4h10l2 4-1 4"/><circle cx="8" cy="17" r="1.5"/><circle cx="16" cy="17" r="1.5"/>
-    </svg>
-  </span>`,
-});
 
 const escapeHtml = (value) =>
   String(value ?? "").replace(/[&<>"']/g, (character) => {
@@ -147,7 +135,9 @@ export default function OnlineDrivers() {
             brand: row.vehicle?.brand || "",
             model: row.vehicle?.model || "",
             type: row.vehicle?.type || row.vehicle_type_code || "",
+            typeCode: row.vehicle?.type_code || row.vehicle_type_code || "",
           },
+          heading: Number(row.heading_degrees) || 0,
           isOnActiveRide,
           availabilityStatus: isOnActiveRide ? "On Ride" : "Available",
           activeRide,
@@ -175,12 +165,19 @@ export default function OnlineDrivers() {
           )})</span>`
         : `<br/><span style="color:#15803d;font-weight:600">Available</span>`;
 
+      const vehicleType = d.vehicle.typeCode || d.vehicle.type || "car";
       markers.push({
         kind: d.isOnActiveRide ? "driver" : "available_driver",
         lat: d.lat,
         lng: d.lng,
-        color: d.isOnActiveRide ? undefined : IDLE_DRIVER_COLOR,
-        icon: d.isOnActiveRide ? activeCarIcon : undefined,
+        vehicleType,
+        heading: d.heading,
+        icon: createLeafletVehicleIcon({
+          vehicleType,
+          status: d.isOnActiveRide ? "on_ride" : "available",
+          heading: d.heading,
+          size: 40,
+        }),
         title: d.name,
         tooltipHtml: `<strong>${escapeHtml(d.name)}</strong><br/>${escapeHtml(
           d.vehicleLabel
